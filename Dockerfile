@@ -14,6 +14,8 @@ COPY package.json package-lock.json tsconfig.json tsconfig.build.json nest-cli.j
 COPY prisma ./prisma
 COPY src ./src
 RUN npx prisma generate && npm run build && npm prune --omit=dev
+# prisma stays in dependencies so the runtime image can run `migrate deploy`
+# without downloading anything at container start.
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
