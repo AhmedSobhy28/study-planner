@@ -5,6 +5,8 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  // Neon: the pooled URL for the app, the direct one for migrations.
+  directUrl = env("DIRECT_URL")
 }
 
 enum Difficulty {
