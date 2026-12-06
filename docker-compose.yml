@@ -1,0 +1,27 @@
+# The database the API will use.
+# When the NestJS app lands, add its service here with
+#   depends_on: db: condition: service_healthy
+# and DATABASE_URL pointing at host "db" instead of "localhost".
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: study-planner-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-studyp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-study_planner}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-studyp} -d ${POSTGRES_DB:-study_planner}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  db-data:

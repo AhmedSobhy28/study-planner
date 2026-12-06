@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum TaskStatus {
+  ACTIVE
+  DONE
+  ARCHIVED
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  subjects     Subject[]
+  tasks        Task[]
+  reviews      Review[]
+  studySlots   StudySlot[]
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Task {
+  id               String     @id @default(cuid())
+  userId           String
+  subjectId        String
+  title            String
+  notes            String?
+  difficulty       Difficulty @default(MEDIUM)
+  estimatedMinutes Int
+  deadline         DateTime?  @db.Date
+  priority         Int        @default(3)
+  status           TaskStatus @default(ACTIVE)
+
+  // SM-2 state, kept on the task so a plan can be built without replaying history.
+  easeFactor     Float     @default(2.5)
+  intervalDays   Int       @default(0)
+  repetitions    Int       @default(0)
+  lastReviewedAt DateTime?
+  dueAt          DateTime? @db.Date
+
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  reviews   Review[]
+  slots     StudySlot[]
+
+  @@index([userId, status])
+  @@index([userId, dueAt])
+  @@index([subjectId])
+}
+
+model Review {
+  id               String   @id @default(cuid())
+  taskId           String
+  userId           String
+  grade            Int
+  easeFactorBefore Float
+  easeFactorAfter  Float
+  intervalBefore   Int
+  intervalAfter    Int
+  repetitionsAfter Int
+  reviewedAt       DateTime @default(now())
+  task             Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, reviewedAt])
+  @@index([userId, reviewedAt])
+}
+
+model StudySlot {
+  id              String   @id @default(cuid())
+  userId          String
+  taskId          String
+  date            DateTime @db.Date
+  startMinute     Int
+  durationMinutes Int
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task            Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, startMinute])
+  @@index([userId, date])
+}
