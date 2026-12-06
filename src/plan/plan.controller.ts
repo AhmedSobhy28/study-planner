@@ -2,8 +2,9 @@ import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
+import { DeferTaskDto } from './dto/defer-task.dto';
 import { PlanQueryDto } from './dto/plan-query.dto';
-import { PlanResult, PlanService } from './plan.service';
+import { DeferResult, PlanResult, PlanService } from './plan.service';
 
 @ApiTags('plan')
 @ApiBearerAuth()
@@ -22,6 +23,12 @@ export class PlanController {
   @ApiOperation({ summary: "Today's study slots" })
   today(@CurrentUser() user: AuthUser): Promise<PlanResult> {
     return this.plan.getToday(user.userId);
+  }
+
+  @Post('defer')
+  @ApiOperation({ summary: 'Pull a deferred task into today, or push it to tomorrow' })
+  defer(@CurrentUser() user: AuthUser, @Body() body: DeferTaskDto): Promise<DeferResult> {
+    return this.plan.defer(user.userId, body.taskId, body.action);
   }
 
   @Post('generate')

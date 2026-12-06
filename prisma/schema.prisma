@@ -15,6 +15,12 @@ enum Difficulty {
   HARD
 }
 
+enum SessionOutcome {
+  DONE
+  PARTIAL
+  SKIPPED
+}
+
 enum TaskStatus {
   ACTIVE
   DONE
@@ -32,6 +38,7 @@ model User {
   tasks        Task[]
   reviews      Review[]
   studySlots   StudySlot[]
+  sessions     StudySession[]
 }
 
 model Subject {
@@ -72,6 +79,7 @@ model Task {
   subject   Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   reviews   Review[]
   slots     StudySlot[]
+  sessions  StudySession[]
 
   @@index([userId, status])
   @@index([userId, dueAt])
@@ -109,4 +117,26 @@ model StudySlot {
 
   @@unique([userId, date, startMinute])
   @@index([userId, date])
+}
+
+/// One sitting a student actually worked through, with what it really took and
+/// how it ended. A session can carry a 0-5 grade, which is the same grade the
+/// SM-2 review endpoint applies, so the review history and the session agree.
+model StudySession {
+  id             String          @id @default(cuid())
+  userId         String
+  taskId         String
+  startedAt      DateTime        @default(now())
+  endedAt        DateTime?
+  plannedMinutes Int?
+  actualMinutes  Int?
+  outcome        SessionOutcome?
+  grade          Int?
+  reviewId       String?
+  createdAt      DateTime        @default(now())
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task           Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+  @@index([taskId, startedAt])
 }

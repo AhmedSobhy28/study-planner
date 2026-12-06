@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { QueryTasksDto } from './dto/query-tasks.dto';
+import { QuickAddDto } from './dto/quick-add.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TasksService } from './tasks.service';
 
@@ -25,6 +26,12 @@ export class TasksController {
   @ApiOperation({ summary: 'One task' })
   get(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<Task> {
     return this.tasks.getOwned(user.userId, id);
+  }
+
+  @Post('quick-add')
+  @ApiOperation({ summary: 'Add a task from one line of text: "read chapter 3 tomorrow 45m"' })
+  quickAdd(@CurrentUser() user: AuthUser, @Body() dto: QuickAddDto) {
+    return this.tasks.quickAdd(user.userId, dto);
   }
 
   @Post()

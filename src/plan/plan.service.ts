@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DateKey, addDays, dateRange, toDateKey } from '../scheduler/dates';
 import {
@@ -8,11 +8,17 @@ import {
   PlannableTask,
   buildPlan,
 } from '../scheduler/planner';
+import { findPlacements } from '../scheduler/placement';
 import { Difficulty } from '../scheduler/scoring';
 
 export interface PlanResult extends Plan {
   /** Tasks that could not be placed in the window, with why. */
   overcommitted: boolean;
+}
+
+export interface DeferResult {
+  plan: PlanResult;
+  moved: { taskId: string; title: string; minutes: number; date: DateKey; sittings: number };
 }
 
 @Injectable()
@@ -70,6 +76,64 @@ export class PlanService {
   /** Today's slots only, which is what the demo page shows. */
   async getToday(userId: string): Promise<PlanResult> {
     return this.getPlan(userId, toDateKey(new Date()), 1);
+  }
+
+  /**
+   * Move one task's sittings onto today or tomorrow.
+   *
+   * This is the action behind the deferral note: the stored plan is the source
+   * of truth, so the task's future sittings are removed and re-placed into the
+   * target day with the same rules the planner uses. If the target day cannot
+   * hold the work, nothing is written and the caller gets a 409 with the
+   * minutes that did not fit, instead of a quietly overbooked day.
+   */
+  async defer(userId: string, taskId: string, action: 'today' | 'tomorrow'): Promise<DeferResult> {
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, userId },
+      select: { id: true, title: true, estimatedMinutes: true, status: true },
+    });
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+
+    // The stored plan is what the move edits, so make sure it exists first.
+    await this.generate(userId);
+    const today = toDateKey(new Date());
+    const target = action === 'today' ? today : addDays(today, 1);
+
+    const stored = await this.prisma.studySlot.findMany({ where: { userId } });
+    const moving = stored.filter((slot) => slot.taskId === taskId && toDateKey(slot.date) >= today);
+    const minutes = moving.length
+      ? moving.reduce((sum, slot) => sum + slot.durationMinutes, 0)
+      : task.estimatedMinutes;
+
+    const blocks = stored
+      .filter((slot) => toDateKey(slot.date) === target && slot.taskId !== taskId)
+      .map((slot) => ({ startMinute: slot.startMinute, durationMinutes: slot.durationMinutes }));
+    const placements = findPlacements(blocks, minutes);
+    if (!placements) {
+      throw new ConflictException(
+        `${target} has no room for ${minutes} minutes of "${task.title}". Nothing was moved.`,
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.studySlot.deleteMany({ where: { id: { in: moving.map((slot) => slot.id) } } }),
+      this.prisma.studySlot.createMany({
+        data: placements.map((placement) => ({
+          userId,
+          taskId,
+          date: new Date(`${target}T00:00:00.000Z`),
+          startMinute: placement.startMinute,
+          durationMinutes: placement.durationMinutes,
+        })),
+      }),
+    ]);
+
+    return {
+      plan: await this.getPlan(userId, today, 7),
+      moved: { taskId, title: task.title, minutes, date: target, sittings: placements.length },
+    };
   }
 
   /**
