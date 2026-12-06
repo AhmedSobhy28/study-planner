@@ -535,12 +535,15 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     paintWho(me.user || me);
 
     var counts = await Promise.all([api('/subjects'), api('/tasks')]);
-    if (counts[0].length && counts[1].length) {
-      // A real plan only makes sense once there is something to plan.
+    // Only build a plan when there is something to plan and nothing stored yet.
+    // Regenerating on every load would quietly undo a deferral the user just made.
+    var stored = await api('/plan/stored?days=7');
+    if (counts[0].length && counts[1].length && !stored.slots.length) {
       await api('/plan/generate', { method: 'POST', body: {} });
+      stored = await api('/plan/stored?days=7');
     }
     var results = await Promise.all([
-      api('/plan/stored?days=7'),
+      Promise.resolve(stored),
       api('/tasks'),
       api('/subjects'),
       api('/sessions?limit=50'),

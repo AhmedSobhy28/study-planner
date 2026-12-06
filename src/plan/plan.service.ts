@@ -172,9 +172,16 @@ export class PlanService {
 
     const stored = await this.prisma.studySlot.findMany({ where: { userId } });
     const moving = stored.filter((slot) => slot.taskId === taskId && toDateKey(slot.date) >= today);
+    // What is left to study, not the original estimate: minutes already sat
+    // count against it, exactly as they do when the plan is built.
+    const done = await this.prisma.studySession.findMany({
+      where: { userId, taskId, endedAt: { not: null } },
+      select: { actualMinutes: true },
+    });
+    const completed = done.reduce((sum, session) => sum + (session.actualMinutes ?? 0), 0);
     const minutes = moving.length
       ? moving.reduce((sum, slot) => sum + slot.durationMinutes, 0)
-      : task.estimatedMinutes;
+      : Math.max(0, task.estimatedMinutes - completed);
 
     const blocks = stored
       .filter((slot) => toDateKey(slot.date) === target && slot.taskId !== taskId)
