@@ -674,29 +674,44 @@ body[data-view="week"] #v-day{display:none}
   }
 
   function renderSubjects() {
+    // Bars come from the plan the page is already showing, so the list always
+    // matches the timeline. Insights adds what was actually done.
+    var planned = new Map();
+    state.plan.slots.forEach(function (slot) {
+      var task = state.tasks.get(slot.taskId);
+      if (!task) return;
+      var row = planned.get(task.subjectId) || { subjectId: task.subjectId, minutes: 0 };
+      row.minutes += slot.durationMinutes;
+      planned.set(task.subjectId, row);
+    });
+
     var box = qs('#subject-bars');
     box.innerHTML = '';
-    var rows = (state.insights && state.insights.bySubject) || [];
+    var rows = [...planned.values()].sort(function (a, b) { return b.minutes - a.minutes; });
     if (!rows.length) {
-      box.appendChild(make('div', 'meta', 'No minutes recorded this week yet.'));
+      box.appendChild(make('div', 'meta', 'Nothing planned this week yet.'));
       return;
     }
-    var max = rows.reduce(function (top, row) { return Math.max(top, row.plannedMinutes); }, 1);
+    var max = rows.reduce(function (top, row) { return Math.max(top, row.minutes); }, 1);
     rows.forEach(function (row) {
+      var subject = state.subjects.get(row.subjectId) || { name: 'Subject', color: '#22D3EE' };
       var line = make('div', 'wkrow');
-      line.appendChild(make('span', 'wn', row.subject));
+      line.appendChild(make('span', 'wn', subject.name));
       var bar = make('span', 'wbar');
       var fill = make('i');
-      fill.style.width = Math.max(2, Math.round((row.plannedMinutes / max) * 100)) + '%';
-      fill.style.background = row.color || '#22D3EE';
+      fill.style.width = Math.max(2, Math.round((row.minutes / max) * 100)) + '%';
+      fill.style.background = subject.color || '#22D3EE';
       bar.appendChild(fill);
       line.appendChild(bar);
-      line.appendChild(make('span', 'wv', row.plannedMinutes + ' min'));
+      line.appendChild(make('span', 'wv', row.minutes + ' min'));
       box.appendChild(line);
     });
-    var foot = make('div', 'meta', 'Planned this week: ' + state.insights.plannedMinutes + ' min · done: ' +
-      state.insights.actualMinutes + ' min · adherence ' +
-      (state.insights.adherence === null ? 'not started' : Math.round(state.insights.adherence * 100) + '%'));
+
+    var plannedTotal = rows.reduce(function (sum, row) { return sum + row.minutes; }, 0);
+    var actualTotal = state.insights ? state.insights.actualMinutes : 0;
+    var foot = make('div', 'meta',
+      'Planned this week: ' + plannedTotal + ' min \u00b7 done: ' + actualTotal + ' min \u00b7 adherence ' +
+      (plannedTotal ? Math.round((actualTotal / plannedTotal) * 100) + '%' : 'not started'));
     foot.style.marginTop = '8px';
     box.appendChild(foot);
   }
