@@ -81,6 +81,13 @@ must belong to the Vercel account, otherwise Vercel refuses to build the commit.
 | `GET` | `/plan?from=&days=` | The plan for a date range, computed and not saved |
 | `GET` | `/plan/today` | Today's slots |
 | `POST` | `/plan/generate` | Regenerate and save the plan for a range |
+| `POST` | `/plan/defer` | Pull a deferred task into today, or push it to tomorrow |
+| `POST` | `/sessions` | Start a sitting on a task |
+| `PATCH` | `/sessions/:id/end` | End it with the real minutes and `DONE` / `PARTIAL` / `SKIPPED` |
+| `POST` | `/sessions/:id/grade` | Grade a finished sitting 0–5, which reschedules the task with SM-2 |
+| `GET` | `/sessions` | Recent sittings |
+| `POST` | `/tasks/quick-add` | One line of text in: title, deadline and estimate out |
+| `GET` | `/insights/weekly` | Minutes per subject, planned versus actual, per-day totals |
 
 Every route except `/auth/register`, `/auth/login` and `/health` needs `Authorization: Bearer <token>`, and
 every query is scoped to the token's user: another user's id comes back as a 404, not a 403, so ids do not leak.
@@ -157,6 +164,29 @@ It is estimated at 120 minutes, so with the defaults it lands on the first day a
 Raise the estimate to 200 minutes and the day holds 130 of them; the other 70 come back as
 `{ reason: "NO_CAPACITY", remainingMinutes: 70 }` and move to the next day in the window.
 
+## Sessions, deferral actions and insights
+
+A plan is only half the loop; these are the endpoints for what happens around it.
+
+- **A sitting.** `POST /sessions` opens one, `PATCH /sessions/:id/end` closes it with the minutes it really
+  took. The outcome is derived unless the client sends one: `DONE` when the minutes met the plan, `PARTIAL`
+  above zero, `SKIPPED` at zero. Only one session per task can be open at a time.
+- **The grade.** `POST /sessions/:id/grade` takes 0–5 and runs the same SM-2 path as
+  `POST /tasks/:taskId/reviews`, so the task's ease factor, interval and next due date all move. The session
+  stores the grade and the id of the review it created, which is what keeps the review history and the sitting
+  history telling the same story.
+- **Deferral actions.** `POST /plan/defer` with `{ taskId, action: "today" | "tomorrow" }` removes that task's
+  future sittings from the stored plan and re-places them in the target day using the planner's own limits
+  (150 minutes a day, 50-minute sessions, 10-minute gaps). If the target day cannot hold the work it answers
+  `409` with the minutes that did not fit and writes nothing, so a day is never silently overbooked.
+- **Quick add.** `POST /tasks/quick-add` with `{"text": "read chapter 3 tomorrow 45m"}` returns the created
+  task and what was parsed: title, deadline and estimate. It reads `45m`, `1.5h`, `2 hours`, `today`,
+  `tomorrow`, `in 3 days` and weekday names, and whatever is left becomes the title. The subject is the one you
+  pass, or your first subject.
+- **Insights.** `GET /insights/weekly?from=&days=` returns planned minutes per subject from the stored slots,
+  actual minutes from finished sessions, per-day totals with sittings and outcome counts, and adherence
+  (actual ÷ planned, `null` when nothing was planned). It is numbers only; no chart is served.
+
 ## Data model
 
 `User` → `Subject` → `Task`, with `Review` rows and generated `StudySlot` rows hanging off the task. The SM-2
@@ -171,10 +201,11 @@ database.
 npm test
 ```
 
-69 tests: SM-2 (including the lapse path and the ease floor), scoring weights and their ordering, date
+93 tests: SM-2 (including the lapse path and the ease floor), scoring weights and their ordering, date
 arithmetic across month and year boundaries, the planner (capacity, gaps, booked blocks, deferral, determinism),
 and the services (auth hashing and duplicate emails, ownership checks, review rescheduling, plan generation)
-plus the plan query DTO, which turns `?days=7` into the number 7 and rejects anything outside 1-31.
+the plan query DTO, which turns `?days=7` into the number 7, the placement rules behind deferral actions,
+quick-add parsing, session start / end / grade including its refusal paths, and the insights arithmetic.
 The API layer is tested through its services with a mocked Prisma client, so the suite runs without a database.
 
 ## CI
@@ -210,3 +241,5 @@ prisma/        schema, migrations, seed
 - [x] Unit tests and CI, including a `docker compose up` verification job
 - [x] Single-page demo UI on top of the plan endpoints
 - [x] Deployed demo with the seeded account
+- [x] Sessions, session grading, deferral actions, quick add and weekly insights
+- [ ] Day and week views from the design mock, wired to the API
