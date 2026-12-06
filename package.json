@@ -8,7 +8,7 @@
     "build": "nest build",
     "start": "nest start",
     "start:prod": "node dist/main.js",
-    "lint": "eslint \"src/**/*.ts\" \"prisma/**/*.ts\" --max-warnings 0",
+    "lint": "eslint \"src/**/*.ts\" \"prisma/**/*.ts\" \"api/**/*.ts\" --max-warnings 0",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "prisma:generate": "prisma generate",

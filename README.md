@@ -45,7 +45,8 @@ The hosted demo runs on Vercel (the API, as one serverless function) with a Neon
 in the repository is Vercel-specific except three small pieces:
 
 - `api/index.ts` boots Nest behind an Express adapter once per container, so the app is not rebuilt on every
-  request.
+  request. It calls the same `configureApp` as `src/main.ts`, so validation and `/docs` behave on Vercel exactly
+  as they do in Docker.
 - `vercel.json` rewrites every path to that function, which is how `/docs` and the static demo page keep working.
 - `npm run vercel-build` is the build command: `prisma generate && prisma migrate deploy && npm run db:seed`.
 
@@ -170,9 +171,10 @@ database.
 npm test
 ```
 
-63 tests: SM-2 (including the lapse path and the ease floor), scoring weights and their ordering, date
+69 tests: SM-2 (including the lapse path and the ease floor), scoring weights and their ordering, date
 arithmetic across month and year boundaries, the planner (capacity, gaps, booked blocks, deferral, determinism),
-and the services (auth hashing and duplicate emails, ownership checks, review rescheduling, plan generation).
+and the services (auth hashing and duplicate emails, ownership checks, review rescheduling, plan generation)
+plus the plan query DTO, which turns `?days=7` into the number 7 and rejects anything outside 1-31.
 The API layer is tested through its services with a mocked Prisma client, so the suite runs without a database.
 
 ## CI

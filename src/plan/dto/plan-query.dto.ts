@@ -1,4 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { IsDateString, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class PlanQueryDto {
@@ -9,6 +10,7 @@ export class PlanQueryDto {
 
   @ApiPropertyOptional({ example: 7, minimum: 1, maximum: 31, default: 7 })
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(31)
