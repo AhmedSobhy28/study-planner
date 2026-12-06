@@ -1,0 +1,180 @@
+# Study Planner
+
+A study scheduling API. You add subjects and tasks, say how hard each task is and when it is due, and the
+scheduler hands back dated study slots: which task, which day, which time, for how long. Graded reviews move
+tasks along a spaced-repetition curve, so a topic you struggled with comes back tomorrow and one you know well
+comes back in three weeks.
+
+NestJS + PostgreSQL + Prisma, with an SM-2 scheduler that is plain TypeScript and testable on its own.
+
+## Quick start
+
+```bash
+cp .env.example .env      # then change POSTGRES_PASSWORD and JWT_SECRET
+docker compose up --build
+```
+
+The API waits for the database healthcheck, applies the Prisma migrations, and serves on
+<http://localhost:3000>. Open <http://localhost:3000/docs> for the OpenAPI documentation, which is generated
+from the controller decorators rather than written by hand.
+
+Load the demo data (one account, three subjects, twenty tasks):
+
+```bash
+npm ci
+npm run db:seed
+```
+
+| | |
+| --- | --- |
+| Demo account | `demo@studyp.local` / `demo1234` |
+| Health | `GET /health` returns `{"status":"ok","database":"up"}` |
+| Docs | `GET /docs`, JSON at `GET /docs-json` |
+
+Running without Docker: point `DATABASE_URL` at any Postgres 14+ and run `npx prisma migrate deploy`, then
+`npm run start:dev`.
+
+## Endpoints
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `POST` | `/auth/register` | Create an account, returns a JWT |
+| `POST` | `/auth/login` | Email + password → JWT |
+| `GET` | `/auth/me` | The account behind the token |
+| `GET` `POST` | `/subjects` | List and create subjects |
+| `PATCH` `DELETE` | `/subjects/:id` | Rename, recolour, delete |
+| `GET` `POST` | `/tasks` | List (active by default) and create tasks |
+| `GET` `PATCH` `DELETE` | `/tasks/:id` | Read, edit, mark `DONE`, delete |
+| `POST` | `/tasks/:taskId/reviews` | Grade a review (0–5), reschedules with SM-2 |
+| `GET` | `/tasks/:taskId/reviews` | Review history for a task |
+| `GET` | `/plan?from=&days=` | The plan for a date range, computed and not saved |
+| `GET` | `/plan/today` | Today's slots |
+| `POST` | `/plan/generate` | Regenerate and save the plan for a range |
+
+Every route except `/auth/register`, `/auth/login` and `/health` needs `Authorization: Bearer <token>`, and
+every query is scoped to the token's user: another user's id comes back as a 404, not a 403, so ids do not leak.
+
+## How the scheduler works
+
+Three pure modules, no database access, each with its own tests:
+
+- `src/scheduler/sm2.ts` — the spaced-repetition curve.
+- `src/scheduler/scoring.ts` — how much a task deserves the next slot.
+- `src/scheduler/planner.ts` — placing tasks into days and times.
+
+### 1. Scoring
+
+```
+score = priorityWeight × deadlineWeight × difficultyWeight × dueBoost
+```
+
+| Term | Value |
+| --- | --- |
+| `priorityWeight` | `1 + (priority − 3) × 0.15`, priority clamped to 1–5. Normal priority scores 1.0, each step is worth 15% |
+| `deadlineWeight` | no deadline `0.8`; overdue `3`; due today `2.2`; otherwise `max(1, 2 / (1 + daysLeft) + 1)` |
+| `difficultyWeight` | `EASY 0.9`, `MEDIUM 1.0`, `HARD 1.15` |
+| `dueBoost` | `1.3` when the spaced-repetition due date has arrived, otherwise `1` |
+
+A task with no deadline deliberately scores below any dated task, so undated work fills what is left instead of
+crowding out real deadlines.
+
+### 2. Slot assignment
+
+Tasks are ranked by score, then by the nearer deadline, then by id so the output is stable. Each task's
+remaining minutes go into sessions of at most `maxSessionMinutes` (50), starting from `dayStartMinute` (09:00),
+never overlapping a block already booked, with a `gapMinutes` (10) breather between sessions, and never more
+than `dailyMinutes` (150) of study in a day. Anything that does not fit spills to the next day in the window.
+
+### 3. Deferral rule
+
+Work that scores below `deferralThreshold` (1.5) is held back until every task above the threshold has taken its
+capacity, and then it may use at most `lowPriorityShare` (50%) of the minutes still free in the window. Whatever
+still does not fit is returned in `deferred` with `NO_CAPACITY` or `LOW_PRIORITY_CAP` and its remaining minutes,
+instead of being crammed into a day that is already full. A plan never silently drops work and never overbooks a
+day.
+
+### 4. Spaced repetition (SM-2)
+
+```
+easeFactor' = max(1.3, easeFactor + 0.1 − (5 − grade) × (0.08 + (5 − grade) × 0.02))
+```
+
+- Grade below 3 is a lapse: interval 1 day, repetitions back to 0.
+- First pass: 1 day. Second: 6 days. Then `round(interval × easeFactor')`.
+- Grade 4 leaves the ease factor unchanged, 5 raises it, 3 lowers it, and it never drops below 1.3.
+
+### Worked example
+
+A task: priority 4, difficulty `HARD`, deadline in 2 days, and its review is due today.
+
+```
+priorityWeight  = 1 + (4 − 3) × 0.15        = 1.15
+deadlineWeight  = 2 / (1 + 2) + 1           = 1.67
+difficultyWeight (HARD)                     = 1.15
+dueBoost (review due)                       = 1.3
+score = 1.15 × 1.67 × 1.15 × 1.3            = 2.87
+```
+
+It is estimated at 120 minutes, so with the defaults it lands on the first day as three sessions:
+
+| Start | Minutes |
+| --- | --- |
+| 09:00 | 50 |
+| 10:00 | 50 |
+| 11:00 | 20 |
+
+Raise the estimate to 200 minutes and the day holds 130 of them; the other 70 come back as
+`{ reason: "NO_CAPACITY", remainingMinutes: 70 }` and move to the next day in the window.
+
+## Data model
+
+`User` → `Subject` → `Task`, with `Review` rows and generated `StudySlot` rows hanging off the task. The SM-2
+state (`easeFactor`, `intervalDays`, `repetitions`, `lastReviewedAt`, `dueAt`) lives on the task so a plan can be
+built without replaying the whole history, and each review row keeps the before and after values so the history
+can be replayed anyway. Migrations are in `prisma/migrations`; `prisma migrate deploy` applies them to an empty
+database.
+
+## Tests
+
+```bash
+npm test
+```
+
+63 tests: SM-2 (including the lapse path and the ease floor), scoring weights and their ordering, date
+arithmetic across month and year boundaries, the planner (capacity, gaps, booked blocks, deferral, determinism),
+and the services (auth hashing and duplicate emails, ownership checks, review rescheduling, plan generation).
+The API layer is tested through its services with a mocked Prisma client, so the suite runs without a database.
+
+## CI
+
+`.github/workflows/ci.yml` has two jobs on every push and pull request:
+
+1. **check** — `npm ci`, `prisma generate`, lint, test, build.
+2. **compose** — copies `.env.example` to `.env`, runs `docker compose up -d --build`, waits for `/health`,
+   asserts the health check reports the database as up, seeds the demo data, logs in as the demo user, fetches
+   `/plan/today` and `/subjects`, and checks that `/docs-json` documents the auth, task, review and plan routes.
+   This is the job that proves a clean checkout comes up with one command.
+
+## Project layout
+
+```
+src/
+  auth/        register, login, JWT strategy and guard
+  subjects/    subject CRUD
+  tasks/       task CRUD
+  reviews/     grade a review, SM-2 applied, history
+  plan/        computed plan, today, generate-and-save
+  scheduler/   sm2.ts, scoring.ts, planner.ts, dates.ts (pure, tested)
+  prisma/      PrismaService and module
+prisma/        schema, migrations, seed
+```
+
+## Roadmap
+
+- [x] Prisma schema, first migration, seed data
+- [x] Docker Compose (database + API) and a multi-stage Dockerfile
+- [x] SM-2 engine, weighted scoring, slot assignment with deferral
+- [x] Auth, subjects, tasks, reviews and plan endpoints with OpenAPI docs
+- [x] Unit tests and CI, including a `docker compose up` verification job
+- [ ] Single-page demo UI on top of `/plan/today`
+- [ ] Deployed demo with the seeded account
