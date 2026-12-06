@@ -34,6 +34,36 @@ npm run db:seed
 Running without Docker: point `DATABASE_URL` at any Postgres 14+ and run `npx prisma migrate deploy`, then
 `npm run start:dev`.
 
+## Live demo
+
+<https://study-planner-mf7lfxxi4-cyber-sec.vercel.app/> serves the API and a one-page demo: it signs in with
+the seeded account and shows today, the first day of the generated week.
+
+## Deploy
+
+The hosted demo runs on Vercel (the API, as one serverless function) with a Neon Postgres database. Nothing
+in the repository is Vercel-specific except three small pieces:
+
+- `api/index.ts` boots Nest behind an Express adapter once per container, so the app is not rebuilt on every
+  request.
+- `vercel.json` rewrites every path to that function, which is how `/docs` and the static demo page keep working.
+- `npm run vercel-build` is the build command: `prisma generate && prisma migrate deploy && npm run db:seed`.
+
+Environment variables:
+
+| Name | Value |
+| --- | --- |
+| `DATABASE_URL` | Neon **pooled** connection string, ending in `sslmode=require` |
+| `DIRECT_URL` | Neon **direct** connection string, used by `prisma migrate deploy` |
+| `JWT_SECRET` | Any long random string |
+
+The seed is idempotent for the demo account: it upserts `demo@studyp.local` and replaces that account's
+subjects, tasks, reviews and slots. Every deploy therefore starts from the same demo week.
+
+Two settings that are easy to miss when reproducing this: the deployment must be public (Vercel turns on
+"Vercel Authentication" for new projects, which puts every URL behind a login), and the commit author email
+must belong to the Vercel account, otherwise Vercel refuses to build the commit.
+
 ## Endpoints
 
 | Method | Path | What it does |
@@ -176,5 +206,5 @@ prisma/        schema, migrations, seed
 - [x] SM-2 engine, weighted scoring, slot assignment with deferral
 - [x] Auth, subjects, tasks, reviews and plan endpoints with OpenAPI docs
 - [x] Unit tests and CI, including a `docker compose up` verification job
-- [ ] Single-page demo UI on top of `/plan/today`
-- [ ] Deployed demo with the seeded account
+- [x] Single-page demo UI on top of the plan endpoints
+- [x] Deployed demo with the seeded account

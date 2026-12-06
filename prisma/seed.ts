@@ -44,28 +44,28 @@ async function main(): Promise<void> {
   }
 
   const tasks = [
-    { title: 'Subnetting practice: /26 and /27', subject: 0, difficulty: 'HARD', minutes: 60, inDays: 2, priority: 5 },
-    { title: 'OSPF vs EIGRP summary notes', subject: 0, difficulty: 'MEDIUM', minutes: 45, inDays: 4, priority: 4 },
-    { title: 'VLAN lab in Packet Tracer', subject: 0, difficulty: 'MEDIUM', minutes: 90, inDays: 6, priority: 4 },
-    { title: 'ACL rules walkthrough', subject: 0, difficulty: 'HARD', minutes: 60, inDays: 9, priority: 3 },
-    { title: 'NAT and PAT exercises', subject: 0, difficulty: 'MEDIUM', minutes: 45, inDays: 12, priority: 3 },
-    { title: 'STP and port states', subject: 0, difficulty: 'EASY', minutes: 30, inDays: 15, priority: 2 },
-    { title: 'IPv6 addressing basics', subject: 0, difficulty: 'MEDIUM', minutes: 45, inDays: 18, priority: 2 },
+    { title: 'Subnetting practice: /26 and /27', subject: 0, difficulty: 'HARD', minutes: 60, inDays: 1, priority: 5 },
+    { title: 'OSPF vs EIGRP summary notes', subject: 0, difficulty: 'MEDIUM', minutes: 45, inDays: 3, priority: 4 },
+    { title: 'VLAN lab in Packet Tracer', subject: 0, difficulty: 'MEDIUM', minutes: 60, inDays: 5, priority: 4 },
+    { title: 'ACL rules walkthrough', subject: 0, difficulty: 'HARD', minutes: 45, inDays: 8, priority: 3 },
+    { title: 'NAT and PAT exercises', subject: 0, difficulty: 'MEDIUM', minutes: 40, inDays: 11, priority: 3 },
+    { title: 'STP and port states', subject: 0, difficulty: 'EASY', minutes: 30, inDays: 14, priority: 2 },
+    { title: 'IPv6 addressing basics', subject: 0, difficulty: 'MEDIUM', minutes: 40, inDays: 17, priority: 2 },
 
-    { title: 'Binary search on answer space', subject: 1, difficulty: 'HARD', minutes: 75, inDays: 3, priority: 5 },
-    { title: 'Graph traversal: BFS and DFS', subject: 1, difficulty: 'MEDIUM', minutes: 60, inDays: 5, priority: 4 },
-    { title: 'Dynamic programming: knapsack', subject: 1, difficulty: 'HARD', minutes: 90, inDays: 8, priority: 4 },
-    { title: 'Heaps and priority queues', subject: 1, difficulty: 'MEDIUM', minutes: 45, inDays: 11, priority: 3 },
-    { title: 'Hash tables and collisions', subject: 1, difficulty: 'EASY', minutes: 30, inDays: 14, priority: 2 },
-    { title: 'Sorting complexity table', subject: 1, difficulty: 'EASY', minutes: 25, inDays: 20, priority: 1 },
+    { title: 'Binary search on answer space', subject: 1, difficulty: 'HARD', minutes: 25, inDays: 2, priority: 5 },
+    { title: 'Graph traversal: BFS and DFS', subject: 1, difficulty: 'MEDIUM', minutes: 45, inDays: 4, priority: 4 },
+    { title: 'Dynamic programming: knapsack', subject: 1, difficulty: 'HARD', minutes: 60, inDays: 7, priority: 4 },
+    { title: 'Heaps and priority queues', subject: 1, difficulty: 'MEDIUM', minutes: 40, inDays: 10, priority: 3 },
+    { title: 'Hash tables and collisions', subject: 1, difficulty: 'EASY', minutes: 30, inDays: 13, priority: 2 },
+    { title: 'Sorting complexity table', subject: 1, difficulty: 'EASY', minutes: 25, inDays: 19, priority: 2 },
 
-    { title: 'Process scheduling: round robin', subject: 2, difficulty: 'MEDIUM', minutes: 60, inDays: 1, priority: 5 },
-    { title: 'Deadlock detection notes', subject: 2, difficulty: 'MEDIUM', minutes: 45, inDays: 4, priority: 4 },
-    { title: 'Virtual memory and paging', subject: 2, difficulty: 'HARD', minutes: 75, inDays: 7, priority: 4 },
-    { title: 'File systems comparison', subject: 2, difficulty: 'EASY', minutes: 30, inDays: 10, priority: 2 },
-    { title: 'Threads vs processes', subject: 2, difficulty: 'EASY', minutes: 25, inDays: 13, priority: 2 },
-    { title: 'Semaphores and mutexes', subject: 2, difficulty: 'MEDIUM', minutes: 45, inDays: 16, priority: 3 },
-    { title: 'Exam revision: all chapters', subject: 2, difficulty: 'HARD', minutes: 120, inDays: 21, priority: 5 },
+    { title: 'Process scheduling: round robin', subject: 2, difficulty: 'MEDIUM', minutes: 45, inDays: 1, priority: 5 },
+    { title: 'Deadlock detection notes', subject: 2, difficulty: 'MEDIUM', minutes: 40, inDays: 3, priority: 4 },
+    { title: 'Virtual memory and paging', subject: 2, difficulty: 'HARD', minutes: 50, inDays: 6, priority: 4 },
+    { title: 'File systems comparison', subject: 2, difficulty: 'EASY', minutes: 30, inDays: 9, priority: 2 },
+    { title: 'Threads vs processes', subject: 2, difficulty: 'EASY', minutes: 25, inDays: 12, priority: 2 },
+    { title: 'Semaphores and mutexes', subject: 2, difficulty: 'MEDIUM', minutes: 40, inDays: 15, priority: 3 },
+    { title: 'Exam revision: all chapters', subject: 2, difficulty: 'HARD', minutes: 60, inDays: 20, priority: 5 },
   ] as const;
 
   for (const task of tasks) {
