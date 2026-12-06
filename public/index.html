@@ -428,7 +428,7 @@ body[data-view="week"] #v-day{display:none}
     // insights all read, so make sure it exists before loading anything.
     await api('/plan/generate', { method: 'POST', body: {} });
     var results = await Promise.all([
-      api('/plan?days=7'),
+      api('/plan/stored?days=7'),
       api('/tasks'),
       api('/subjects'),
       api('/sessions?limit=50'),

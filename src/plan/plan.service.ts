@@ -9,7 +9,7 @@ import {
   buildPlan,
 } from '../scheduler/planner';
 import { findPlacements } from '../scheduler/placement';
-import { Difficulty } from '../scheduler/scoring';
+import { Difficulty, scoreTask } from '../scheduler/scoring';
 
 export interface PlanResult extends Plan {
   /** Tasks that could not be placed in the window, with why. */
@@ -73,6 +73,52 @@ export class PlanService {
     return { ...plan, overcommitted: plan.deferred.length > 0 };
   }
 
+  /**
+   * The plan as it is stored: the slots the user has committed to, plus the
+   * tasks that did not fit. `/plan` answers "what still needs placing"; this
+   * answers "what is on my calendar", which is what a day or week view shows.
+   * Scores are recomputed from the task so a stored slot keeps its meaning.
+   */
+  async storedPlan(userId: string, from?: string, days = 7): Promise<PlanResult> {
+    const startDate = from ?? toDateKey(new Date());
+    const base = await this.getPlan(userId, startDate, days);
+    const window = dateRange(startDate, days);
+    const endDate = window[window.length - 1];
+
+    const rows = await this.prisma.studySlot.findMany({
+      where: {
+        userId,
+        date: { gte: new Date(`${startDate}T00:00:00.000Z`), lte: new Date(`${endDate}T00:00:00.000Z`) },
+      },
+      include: { task: { select: { id: true, title: true, priority: true, difficulty: true, deadline: true, dueAt: true } } },
+      orderBy: [{ date: 'asc' }, { startMinute: 'asc' }],
+    });
+
+    const slots = rows.map((row) => ({
+      date: toDateKey(row.date),
+      startMinute: row.startMinute,
+      durationMinutes: row.durationMinutes,
+      taskId: row.taskId,
+      title: row.task.title,
+      score: scoreTask(
+        {
+          id: row.task.id,
+          priority: row.task.priority,
+          difficulty: row.task.difficulty as Difficulty,
+          deadline: row.task.deadline ? toDateKey(row.task.deadline) : null,
+          dueAt: row.task.dueAt ? toDateKey(row.task.dueAt) : null,
+        },
+        startDate,
+      ),
+    }));
+
+    return {
+      ...base,
+      slots,
+      scheduledMinutes: slots.reduce((sum, slot) => sum + slot.durationMinutes, 0),
+    };
+  }
+
   /** Today's slots only, which is what the demo page shows. */
   async getToday(userId: string): Promise<PlanResult> {
     return this.getPlan(userId, toDateKey(new Date()), 1);
@@ -131,7 +177,7 @@ export class PlanService {
     ]);
 
     return {
-      plan: await this.getPlan(userId, today, 7),
+      plan: await this.storedPlan(userId, today, 7),
       moved: { taskId, title: task.title, minutes, date: target, sittings: placements.length },
     };
   }

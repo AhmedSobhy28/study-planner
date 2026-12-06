@@ -19,6 +19,12 @@ export class PlanController {
     return this.plan.getPlan(user.userId, query.from, query.days ?? 7);
   }
 
+  @Get('stored')
+  @ApiOperation({ summary: 'The plan as stored: committed slots plus what did not fit' })
+  stored(@CurrentUser() user: AuthUser, @Query() query: PlanQueryDto): Promise<PlanResult> {
+    return this.plan.storedPlan(user.userId, query.from, query.days ?? 7);
+  }
+
   @Get('today')
   @ApiOperation({ summary: "Today's study slots" })
   today(@CurrentUser() user: AuthUser): Promise<PlanResult> {
