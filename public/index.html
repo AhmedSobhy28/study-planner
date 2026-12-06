@@ -239,8 +239,9 @@
         if (plan.deferred.length) {
           deferredBox.hidden = false;
           deferredBox.textContent =
-            (plan.deferred.length === 1 ? '1 task' : plan.deferred.length + ' tasks') +
-            ' did not fit the week and wait for the next free day (' +
+            (plan.deferred.length === 1
+              ? '1 task did not fit the week and waits for the next free day ('
+              : plan.deferred.length + ' tasks did not fit the week and wait for the next free day (') +
             plan.deferred.map((d) => d.title).slice(0, 3).join(', ') +
             '). The scheduler defers work instead of overbooking a day.';
         } else {
