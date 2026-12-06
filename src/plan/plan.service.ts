@@ -33,7 +33,7 @@ export class PlanService {
    * already planned for a task is subtracted from its estimate, which is what
    * stops a 3-hour task being replanned from scratch every morning.
    */
-  async getPlan(userId: string, from?: string, days = 7): Promise<PlanResult> {
+  async getPlan(userId: string, from?: string, days = 7, ignoreStored = false): Promise<PlanResult> {
     const startDate = from ?? toDateKey(new Date());
     const window = dateRange(startDate, days);
     const endDate = window[window.length - 1];
@@ -43,9 +43,13 @@ export class PlanService {
       orderBy: { createdAt: 'asc' },
     });
 
-    const stored = await this.prisma.studySlot.findMany({
-      where: { userId, date: { gte: new Date(`${startDate}T00:00:00.000Z`), lte: new Date(`${endDate}T00:00:00.000Z`) } },
-    });
+    // A regeneration replaces the window, so it plans from scratch. Any other
+    // call treats what is already booked as taken.
+    const stored = ignoreStored
+      ? []
+      : await this.prisma.studySlot.findMany({
+          where: { userId, date: { gte: new Date(`${startDate}T00:00:00.000Z`), lte: new Date(`${endDate}T00:00:00.000Z`) } },
+        });
 
     const plannedMinutes = new Map<string, number>();
     for (const slot of stored) {
@@ -187,7 +191,7 @@ export class PlanService {
    * pressing "regenerate" twice gives the same schedule instead of stacking.
    */
   async generate(userId: string, from?: string, days = 7): Promise<PlanResult> {
-    const plan = await this.getPlan(userId, from, days);
+    const plan = await this.getPlan(userId, from, days, true);
     const window = dateRange(plan.startDate, days);
     const endDate = window[window.length - 1];
 
