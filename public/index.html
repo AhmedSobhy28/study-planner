@@ -1,285 +1,950 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Study Planner — today</title>
-    <style>
-      :root {
-        --ink: #101828;
-        --muted: #667085;
-        --line: #e4e7ec;
-        --card: #ffffff;
-        --brand: #4f46e5;
-        --brand-soft: #eef2ff;
-        --bg: #f7f8fb;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        background: radial-gradient(1200px 600px at 20% -10%, #e9ecff 0%, transparent 60%), var(--bg);
-        color: var(--ink);
-        font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-        min-height: 100vh;
-      }
-      .wrap { max-width: 780px; margin: 0 auto; padding: 40px 20px 64px; }
-      header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-      .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
-      .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
-      .who { color: var(--muted); font-size: 14px; text-align: right; }
-      .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 32px -24px rgba(16,24,40,.35); }
-      .login { padding: 24px; }
-      .login h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; }
-      .login p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
-      label { display: block; font-size: 13px; font-weight: 600; color: #344054; margin-bottom: 6px; }
-      input {
-        width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
-        font-size: 15px; color: var(--ink); background: #fff; outline: none;
-      }
-      input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-      .row { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
-      button {
-        margin-top: 16px; width: 100%; padding: 12px 16px; border: 0; border-radius: 10px;
-        background: var(--brand); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
-      }
-      button:disabled { opacity: .6; cursor: progress; }
-      .hint { margin-top: 14px; font-size: 13px; color: var(--muted); }
-      .error { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fef3f2; color: #b42318; font-size: 14px; }
-      .plan { display: none; }
-      .plan.visible { display: block; }
-      .day-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 22px; border-bottom: 1px solid var(--line); }
-      .day-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
-      .stats { display: flex; gap: 8px; flex-wrap: wrap; }
-      .pill { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--brand-soft); color: #3538cd; }
-      .pill.warn { background: #fffaeb; color: #b54708; }
-      ol { list-style: none; margin: 0; padding: 8px 0; }
-      li { display: grid; grid-template-columns: 92px 1fr auto; gap: 4px 16px; align-items: baseline; padding: 14px 22px; border-bottom: 1px solid var(--line); }
-      li:last-child { border-bottom: 0; }
-      .time { font-variant-numeric: tabular-nums; font-weight: 650; color: #344054; }
-      .dur { font-size: 13px; color: var(--muted); }
-      .title { font-weight: 550; }
-      .score { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-      .empty { padding: 28px 22px; color: var(--muted); }
-      .deferred { margin-top: 16px; padding: 16px 18px; border-radius: 12px; background: #fffaeb; border: 1px solid #fedf89; color: #93370d; font-size: 14px; }
-      footer { margin-top: 24px; color: var(--muted); font-size: 13px; }
-      footer a { color: var(--brand); text-decoration: none; }
-      @media (max-width: 560px) {
-        .row { grid-template-columns: 1fr; }
-        header { align-items: flex-start; }
-        .who { font-size: 12px; max-width: 45%; }
-        li { grid-template-columns: 60px 1fr; padding: 14px 16px; }
-        .score { grid-column: 2; color: #98a2b3; }
-        .day-head { padding: 18px 16px; }
-      }
-    </style>
-  </head>
-  <body>
-    <div class="wrap">
-      <header>
-        <div class="brand"><span class="dot"></span> Study Planner</div>
-        <div class="who" id="who"></div>
-      </header>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>studyplanner · today</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
 
-      <section class="card login" id="login">
-        <h1>Sign in to see today's plan</h1>
-        <p>The demo account is filled in. It has three subjects and twenty tasks.</p>
-        <form id="form">
-          <div class="row">
-            <div>
-              <label for="email">Email</label>
-              <input id="email" type="email" autocomplete="username" value="demo@studyp.local" required />
-            </div>
-            <div>
-              <label for="password">Password</label>
-              <input id="password" type="password" autocomplete="current-password" value="demo1234" required />
-            </div>
-          </div>
-          <button id="submit" type="submit">Show today's plan</button>
-          <div class="hint">Signed in against <code>/auth/login</code>, then today is the first day of <code>GET /plan?days=7</code>.</div>
-          <div class="error" id="error" hidden></div>
-        </form>
-      </section>
 
-      <section class="card plan" id="plan">
-        <div class="day-head">
-          <h2 id="day">Today</h2>
-          <div class="stats" id="stats"></div>
-        </div>
-        <ol id="slots"></ol>
-        <div class="deferred" id="deferred" hidden></div>
-      </section>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0B0B0C;--s1:#141416;--s2:#1B1B1F;--line:rgba(255,255,255,.07);--tx:#F4F4F5;--mu:#A1A1AA;--cy:#22D3EE;--em:#34D399;--am:#FBBF24;--in:#6366F1}
+html{background:#0B0B0C;height:100%}
+body{background:var(--bg);color:var(--tx);font-family:"Space Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;height:100%;overflow:auto}
+#v-day,#v-week{height:100%}
+#v-day a,#v-week a{cursor:pointer}
+body[data-view="day"] #v-week{display:none}
+body[data-view="week"] #v-day{display:none}
+.tabbar{display:none;border-top:1px solid var(--line);background:rgba(11,11,12,.94);padding:9px 6px 12px;gap:2px;margin-top:14px}
+.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;color:var(--mu);text-decoration:none}
+.tabbar a.on{color:var(--cy)}
+.tabbar svg{display:block}
 
-      <footer>
-        <a href="/docs" target="_blank" rel="noreferrer">API documentation</a> · scheduler: weighted priority, SM-2 spaced repetition, greedy slot assignment with deferral
-      </footer>
+/* ---------- day view ---------- */
+#v-day .glow{position:fixed;inset:0;pointer-events:none;
+ background:radial-gradient(680px 380px at 88% -8%,rgba(34,211,238,.16),transparent 70%),
+            radial-gradient(520px 320px at 6% 108%,rgba(52,211,153,.10),transparent 70%)}
+#v-day .grid-bg{position:fixed;inset:0;pointer-events:none;opacity:.35;
+ background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+ background-size:56px 56px;mask-image:linear-gradient(180deg,#000 0%,transparent 85%)}
+#v-day .wrap{position:relative;height:100%;display:flex;flex-direction:column}
+#v-day .top{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:18px;padding:0 28px;border-bottom:1px solid var(--line);background:rgba(11,11,12,.72)}
+#v-day .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;letter-spacing:.2px}
+#v-day .mark{width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#22D3EE,#34D399);display:grid;place-items:center;color:#04201f;font-weight:700;font-size:12px}
+#v-day .nav{display:flex;gap:4px;margin-left:14px}
+#v-day .nav a{color:var(--mu);text-decoration:none;font-size:13.5px;padding:7px 13px;border-radius:999px}
+#v-day .nav a.on{color:var(--tx);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+#v-day .spacer{flex:1}
+#v-day .chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mu);border:1px solid var(--line);background:var(--s1);padding:6px 11px;border-radius:999px}
+#v-day .dot{width:7px;height:7px;border-radius:50%;background:var(--em)}
+#v-day .avatar{width:32px;height:32px;border-radius:50%;background:var(--s2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600}
+#v-day .main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 356px;gap:26px;padding:22px 28px 20px;min-height:0}
+#v-day .colL{display:flex;flex-direction:column;min-height:0}
+#v-day .head{margin-bottom:14px}
+#v-day .eyebrow{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+#v-day h1{font-size:26px;font-weight:600;letter-spacing:-.3px;margin-top:5px}
+#v-day .sub{color:var(--mu);font-size:13px;margin-top:5px}
+#v-day .card{background:var(--s1);border:1px solid var(--line);border-radius:16px}
+#v-day .tl{padding:6px 0}
+#v-day .row{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:14px;padding:15px 18px 15px 16px;position:relative}
+#v-day .row+.row{border-top:1px solid rgba(255,255,255,.045)}
+#v-day .row.active{background:linear-gradient(90deg,rgba(34,211,238,.10),rgba(34,211,238,0) 62%);box-shadow:inset 3px 0 0 var(--cy)}
+#v-day .time{font-size:12.5px;color:var(--mu)}
+#v-day .tline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+#v-day .title{font-size:16.5px;font-weight:500;letter-spacing:-.1px}
+#v-day .title.done{color:#A1A1AA;text-decoration:line-through;text-decoration-color:rgba(161,161,170,.45)}
+#v-day .meta{display:flex;align-items:center;gap:9px;margin-top:6px;font-size:11.5px;color:var(--mu);flex-wrap:wrap;row-gap:3px}
+#v-day .sq{width:8px;height:8px;border-radius:2.5px;flex:0 0 auto}
+#v-day .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:10px;width:var(--dur,50%);max-width:430px;display:flex;gap:3px;overflow:hidden}
+#v-day .bar i{display:block;height:100%;border-radius:3px}
+#v-day .why{font-size:11px;color:#71717A;margin-top:8px}
+#v-day .wkrow{display:flex;align-items:center;gap:12px;font-size:12px;color:#E4E4E7}
+#v-day .wn{width:150px;color:#A1A1AA;font-size:11.5px}
+#v-day .wbar{flex:1;height:6px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden}
+#v-day .wbar i{display:block;height:100%;border-radius:99px}
+#v-day .wv{font-size:11px;color:#A1A1AA;width:58px;text-align:right}
+#v-day .score{font-size:11.5px;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:rgba(255,255,255,.02)}
+#v-day .check{width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);display:grid;place-items:center;font-size:11px}
+#v-day .check.done{border-color:var(--em);background:rgba(52,211,153,.16);color:var(--em)}
+#v-day .check.live{border-color:var(--cy);color:var(--cy);background:rgba(34,211,238,.14)}
+#v-day .left{display:flex;align-items:center;gap:11px;min-width:0}
+#v-day .timer{flex:0 0 auto;display:inline-flex;align-items:center;font-size:11.5px;color:#04201f;background:var(--cy);border-radius:999px;padding:3px 9px;font-weight:600}
+#v-day .split{flex:0 0 auto;display:inline-flex;align-items:center;font-size:11px;color:var(--tx);background:rgba(99,102,241,.16);border:1px solid rgba(99,102,241,.4);border-radius:999px;padding:3px 8px}
+#v-day .note{font-size:11.5px;color:var(--mu);margin:10px 2px 0}
+#v-day .note b{color:#D4D4D8;font-weight:500}
+#v-day .strip{display:flex;align-items:center;gap:12px;margin-top:12px;padding:11px 16px}
+#v-day .strip .lbl{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mu);min-width:104px}
+#v-day .tom{display:flex;gap:8px;flex-wrap:wrap}
+#v-day .tomc{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#E4E4E7;background:var(--s2);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+#v-day .tomc em{font-style:normal;color:var(--mu);font-size:11px}
+#v-day .rail{display:flex;flex-direction:column;gap:14px;min-height:0}
+#v-day .rail .grade{margin-top:auto}
+#v-day .pad{padding:16px}
+#v-day .tabbar{display:none;border-top:1px solid var(--line);background:rgba(11,11,12,.94);padding:9px 6px 12px;gap:2px;margin-top:14px}
+#v-day .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;color:var(--mu);text-decoration:none}
+#v-day .tabbar a.on{color:var(--cy)}
+#v-day .tabbar svg{display:block}
+#v-day .capbig{display:flex;align-items:baseline;gap:7px;margin:9px 0 11px}
+#v-day .capbig .n{font-size:31px;font-weight:600;letter-spacing:-.6px}
+#v-day .capbig .d{font-size:13px;color:var(--mu)}
+#v-day .track{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+#v-day .track i{display:block;height:100%;width:80%;border-radius:99px;background:linear-gradient(90deg,#22D3EE,#34D399)}
+#v-day .btn{display:flex;align-items:center;justify-content:center;width:100%;height:40px;border-radius:11px;font-family:inherit;font-size:13.5px;font-weight:600;border:1px solid transparent;margin-top:12px;background:var(--cy);color:#04201f}
+#v-day .btn.ghost{background:transparent;border-color:var(--line);color:var(--tx);font-weight:500;margin-top:8px}
+#v-day .def{border-color:rgba(251,191,36,.26);background:rgba(251,191,36,.055)}
+#v-day .defhead{display:flex;align-items:center;justify-content:space-between}
+#v-day .deftag{font-size:11px;font-weight:600;color:#FBBF24;letter-spacing:.06em;text-transform:uppercase}
+#v-day .ditem{padding-top:11px;margin-top:11px;border-top:1px solid rgba(251,191,36,.16)}
+#v-day .dt{font-size:13.5px;font-weight:500}
+#v-day .dm{font-size:11.5px;color:var(--mu);margin-top:4px;line-height:1.45}
+#v-day .reason{display:inline-block;font-size:10px;letter-spacing:.07em;color:#FBBF24;border:1px solid rgba(251,191,36,.32);border-radius:6px;padding:2px 6px;margin-top:7px}
+#v-day .dact{display:flex;gap:8px;margin-top:9px}
+#v-day .mini{font-family:inherit;font-size:11.5px;color:var(--tx);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+#v-day .grade .q{font-size:13.5px;font-weight:500;margin-top:3px}
+#v-day .pills{display:flex;gap:6px;margin-top:11px}
+#v-day .pill{flex:1;height:32px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.03);display:grid;place-items:center;font-size:12.5px;color:#E4E4E7}
+#v-day .pill.sel{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.55);color:#E6FEFF;font-weight:600}
+#v-day .help{font-size:11px;color:var(--mu);margin-top:9px;line-height:1.45}
+@media (max-width:900px){#v-day .wrap{height:auto;min-height:100%}
+#v-day .main{flex:none;display:flex;flex-direction:column;gap:12px;min-height:0}
+#v-day .colL{display:block}
+#v-day .top{height:56px;flex-basis:56px;padding:0 16px;gap:10px}
+#v-day .nav,#v-day .streak{display:none}
+#v-day .main{grid-template-columns:1fr;gap:12px;padding:14px 14px 20px}
+#v-day h1{font-size:21px}
+#v-day .sub{font-size:11.5px}
+#v-day .row{grid-template-columns:42px 1fr;gap:8px;padding:11px 12px 11px 10px;flex:0 0 auto}
+#v-day .score{display:none}
+#v-day .title{font-size:14.5px}
+#v-day .bar{max-width:none}
+#v-day .pad{padding:13px}
+#v-day .capbig{margin:6px 0 8px}
+#v-day .capbig .n{font-size:24px}
+#v-day .btn{height:36px;font-size:12.5px;margin-top:9px}
+#v-day .deftag{font-size:10px}
+#v-day .ditem{padding-top:9px;margin-top:9px}
+#v-day .dt{font-size:12.5px}
+#v-day .dm{font-size:11px}
+#v-day .mini{font-size:11px;padding:4px 9px}
+#v-day .pill{height:30px}
+#v-day .help{font-size:10.5px}
+#v-day .why{font-size:10.5px;margin-top:6px}
+#v-day .meta{flex-wrap:wrap;row-gap:5px}
+#v-day .rail{gap:12px}
+#v-day .note{font-size:11px;margin-top:9px}
+#v-day .meta{font-size:11px}
+#v-day .tline{flex-wrap:nowrap;gap:8px;align-items:flex-start}
+#v-day .tline .title{flex:1 1 auto;min-width:0;padding-top:1px}
+#v-day .tline .timer,#v-day .tline .split{font-size:10px;padding:2px 7px;margin-top:1px}
+#v-day .strip{display:none}
+#v-day .tabbar{display:flex}
+#v-day .main{padding-bottom:8px}
+#v-day .strip .lbl{min-width:0}
+#v-day .tomc{font-size:11px;padding:5px 9px}}
+/* ---------- week view ---------- */
+#v-week .glow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(680px 380px at 88% -8%,rgba(34,211,238,.16),transparent 70%),radial-gradient(520px 320px at 6% 108%,rgba(52,211,153,.10),transparent 70%)}
+#v-week .grid-bg{position:fixed;inset:0;pointer-events:none;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;mask-image:linear-gradient(180deg,#000 0%,transparent 85%)}
+#v-week .wrap{position:relative;height:100%;display:flex;flex-direction:column}
+#v-week .top{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:18px;padding:0 28px;border-bottom:1px solid var(--line);background:rgba(11,11,12,.72)}
+#v-week .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+#v-week .mark{width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#22D3EE,#34D399);display:grid;place-items:center;color:#04201f;font-weight:700;font-size:12px}
+#v-week .nav{display:flex;gap:4px;margin-left:14px}
+#v-week .nav a{color:var(--mu);text-decoration:none;font-size:13.5px;padding:7px 13px;border-radius:999px}
+#v-week .nav a.on{color:var(--tx);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+#v-week .spacer{flex:1}
+#v-week .chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mu);border:1px solid var(--line);background:var(--s1);padding:6px 11px;border-radius:999px}
+#v-week .dot{width:7px;height:7px;border-radius:50%;background:var(--em)}
+#v-week .avatar{width:32px;height:32px;border-radius:50%;background:var(--s2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600}
+#v-week .main{flex:1;display:flex;flex-direction:column;padding:22px 28px 20px;min-height:0}
+#v-week .head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+#v-week .eyebrow{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+#v-week h1{font-size:26px;font-weight:600;letter-spacing:-.3px;margin-top:6px}
+#v-week .sub{color:var(--mu);font-size:13px;margin-top:5px}
+#v-week .btn{height:38px;padding:0 16px;border-radius:11px;border:1px solid transparent;background:var(--cy);color:#04201f;font-family:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+#v-week .btn.ghost{background:transparent;border-color:var(--line);color:var(--tx);font-weight:500;margin-left:8px}
+#v-week .cols{flex:0 0 auto;height:500px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+#v-week .col{background:var(--s1);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;padding:12px 10px 10px;min-height:0}
+#v-week .col.today{border-color:rgba(34,211,238,.34);background:linear-gradient(180deg,rgba(34,211,238,.07),rgba(20,20,22,.9) 38%)}
+#v-week .dh{display:flex;align-items:baseline;justify-content:space-between}
+#v-week .dn{font-size:10px;letter-spacing:.13em;color:var(--mu);text-transform:uppercase}
+#v-week .dnum{font-size:19px;font-weight:600}
+#v-week .todaytag{font-size:9.5px;letter-spacing:.1em;color:#04201f;background:var(--cy);border-radius:5px;padding:2px 5px;font-weight:700;text-transform:uppercase}
+#v-week .cap{font-size:10.5px;color:var(--mu);margin-top:7px}
+#v-week .track{height:3px;border-radius:99px;background:rgba(255,255,255,.09);margin-top:5px;overflow:hidden}
+#v-week .track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#22D3EE,#34D399)}
+#v-week .chips{display:flex;flex-direction:column;gap:7px;margin-top:11px;flex:1;min-height:0}
+#v-week .chipc{background:var(--s2);border:1px solid var(--line);border-left:3px solid var(--cy);border-radius:9px;padding:7px 8px 7px 8px}
+#v-week .chipc .s{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu)}
+#v-week .chipc .t{font-size:12.5px;font-weight:500;line-height:1.3;margin-top:3px;letter-spacing:-.1px}
+#v-week .chipc .m{font-size:10.5px;color:var(--mu);margin-top:4px}
+#v-week .dfr{margin-top:auto;border:1px dashed rgba(251,191,36,.4);border-radius:9px;padding:6px 8px;font-size:10.5px;color:#FBBF24;display:flex;align-items:center;gap:6px}
+#v-week .empty{margin-top:auto;font-size:11px;color:#71717A;text-align:center;padding:14px 0}
+#v-week .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+#v-week .stat{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+#v-week .sl{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mu)}
+#v-week .sv{font-size:19px;font-weight:600;margin-top:6px}
+#v-week .sv span{font-size:12px;color:var(--mu);font-weight:400}
+#v-week .legend{display:flex;align-items:center;gap:18px;margin-top:14px;font-size:11.5px;color:var(--mu)}
+#v-week .legend span{display:inline-flex;align-items:center;gap:6px}
+#v-week .sq{width:8px;height:8px;border-radius:2.5px}
+
+/* shared responsive behaviour for both views */
+@media (max-width:900px){
+ html,body{height:auto}
+ #v-day,#v-week{height:auto}
+ #v-day .wrap,#v-week .wrap{height:auto;min-height:100%}
+ #v-week .nav{display:none}
+ #v-week .streak{display:none}
+ #v-week .top{padding:0 16px;gap:10px}
+ #v-week .main{padding:14px 14px 8px}
+ #v-week .head{flex-direction:column;align-items:flex-start;gap:12px}
+ #v-week h1{font-size:21px}
+ #v-week .sub{font-size:11.5px}
+ #v-week .cols{height:auto;display:flex;flex-direction:column;gap:10px}
+ #v-week .col{min-height:0}
+ #v-week .chips{gap:6px}
+ #v-week .stats{grid-template-columns:1fr;gap:10px}
+ #v-week .legend{flex-wrap:wrap;gap:10px;font-size:11px}
+ #v-week .legend span[style]{margin-left:0 !important}
+ .tabbar{display:flex !important}
+}
+
+
+  /* real-front-end additions on top of the mock's sheet */
+  .qa{flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px}
+  .qa input{flex:1 1 240px;min-width:0;background:#101014;border:1px solid #2A2A31;color:#F4F4F5;
+    border-radius:12px;padding:11px 13px;font:inherit;font-size:14px}
+  .qa input::placeholder{color:#6B6B76}
+  .qa input:focus{outline:none;border-color:#22D3EE;box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+  .qa .mini{flex:0 0 auto}
+  .note.warn{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.45);color:#FCD34D}
+  .row .act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .row .act input{width:64px;background:#101014;border:1px solid #2A2A31;color:#F4F4F5;border-radius:10px;
+    padding:6px 8px;font:inherit;font-size:13px;text-align:center}
+  .row .act .hint{font-size:12px;color:#8A8A95}
+  .done-tag{font-size:12px;color:#8A8A95}
+  .dmsg{font-size:12.5px;color:#FCD34D;margin-top:6px}
+
+</style>
+</head>
+<body data-view="day">
+<section id="v-day">
+<div class="glow"></div><div class="grid-bg"></div>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="mark">S</span> studyplanner</div>
+    <div class="nav"><a class="on" data-go="day" href="#today">Today</a><a data-go="week" href="#week">Week</a><a href="/docs" target="_blank" rel="noreferrer">API</a></div>
+    <div class="spacer"></div>
+    <span class="chip" id="who">demo@studyp.local</span>
+    <div class="avatar" id="avatar">DS</div>
+  </div>
+
+  <div class="main">
+    <div class="colL">
+      <div class="head">
+        <div class="eyebrow" id="day-date">Today</div>
+        <h1>Today's plan</h1>
+        <div class="sub" id="day-sub">Loading the plan…</div>
+      </div>
+
+      <form class="card strip qa" id="qa">
+        <input id="qa-input" autocomplete="off" placeholder="read chapter 3 tomorrow 45m" aria-label="Add a task in one line" />
+        <button class="mini" type="submit">Add task</button>
+        <span class="meta" id="qa-note"></span>
+      </form>
+
+      <div class="card tl" id="slots"></div>
+
+      <div class="note"><b>Score</b> = priority × deadline × difficulty × due-boost. The highest score takes the next free slot.</div>
+      <div class="note warn" id="flash" hidden></div>
+
+      <div class="card strip" id="tomorrow-strip">
+        <div class="lbl">Tomorrow</div>
+        <div class="tom" id="tomorrow"></div>
+      </div>
+
+      <div class="card strip wkcard" style="margin-top:12px;flex-direction:column;align-items:stretch;gap:9px">
+        <div class="lbl">This week by subject</div>
+        <div id="subject-bars"></div>
+      </div>
     </div>
 
-    <script>
-      const form = document.getElementById('form');
-      const submit = document.getElementById('submit');
-      const errorBox = document.getElementById('error');
-      const planCard = document.getElementById('plan');
-      const loginCard = document.getElementById('login');
-      const slotsList = document.getElementById('slots');
-      const stats = document.getElementById('stats');
-      const dayTitle = document.getElementById('day');
-      const deferredBox = document.getElementById('deferred');
-      const who = document.getElementById('who');
+    <div class="rail">
+      <div class="card pad">
+        <div class="eyebrow">Today's capacity</div>
+        <div class="capbig"><span class="n" id="cap-n">0</span><span class="d" id="cap-d">/ 150 min</span></div>
+        <div class="track"><i id="cap-fill"></i></div>
+        <div class="meta" style="margin-top:9px" id="cap-note"></div>
+        <button class="btn" id="generate">Generate today</button>
+        <button class="btn ghost" id="replan">Re-plan the day</button>
+      </div>
 
-      const tokenKey = 'study-planner-token';
+      <div class="card pad def" id="def">
+        <div class="defhead"><span class="deftag" id="defer-tag">0 deferred</span><span class="meta">not dropped</span></div>
+        <div id="defer-list"></div>
+      </div>
 
-      function clock(minute) {
-        const h = String(Math.floor(minute / 60)).padStart(2, '0');
-        const m = String(minute % 60).padStart(2, '0');
-        return h + ':' + m;
+      <div class="card pad grade" id="grade-card" hidden>
+        <div class="eyebrow">Rate the session</div>
+        <div class="q" id="grade-q"></div>
+        <div class="pills" id="grade-pills"></div>
+        <div class="help">4 keeps the interval · 5 pushes the topic out · 3 or below brings it back tomorrow.</div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabbar">
+    <a class="on" data-go="day" href="#today"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>Today</a>
+    <a data-go="week" href="#week"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="4.5" height="16" rx="1.4"/><rect x="9.75" y="4" width="4.5" height="16" rx="1.4"/><rect x="16.5" y="4" width="4.5" height="16" rx="1.4"/></svg>Week</a>
+    <a href="/docs" target="_blank" rel="noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 3v18"/></svg>API</a>
+  </nav>
+</div>
+</section>
+
+<section id="v-week">
+<div class="glow"></div><div class="grid-bg"></div>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="mark">S</span> studyplanner</div>
+    <div class="nav"><a data-go="day" href="#today">Today</a><a class="on" data-go="week" href="#week">Week</a><a href="/docs" target="_blank" rel="noreferrer">API</a></div>
+    <div class="spacer"></div>
+    <span class="chip" id="who-week">demo@studyp.local</span>
+    <div class="avatar" id="avatar-week">DS</div>
+  </div>
+
+  <div class="main">
+    <div class="head">
+      <div>
+        <div class="eyebrow" id="week-range">This week</div>
+        <h1>This week</h1>
+        <div class="sub" id="week-sub"></div>
+      </div>
+      <div><button class="btn" id="auto-plan">Auto-plan the week</button></div>
+    </div>
+
+    <div class="cols" id="week-cols"></div>
+
+    <div class="stats" id="week-stats"></div>
+    <div class="legend" id="week-legend"></div>
+  </div>
+  <nav class="tabbar">
+    <a data-go="day" href="#today"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>Today</a>
+    <a class="on" data-go="week" href="#week"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="4.5" height="16" rx="1.4"/><rect x="9.75" y="4" width="4.5" height="16" rx="1.4"/><rect x="16.5" y="4" width="4.5" height="16" rx="1.4"/></svg>Week</a>
+    <a href="/docs" target="_blank" rel="noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 3v18"/></svg>API</a>
+  </nav>
+</div>
+</section>
+
+<script>
+(function () {
+  'use strict';
+
+  var TOKEN_KEY = 'study-planner-token';
+  var DEMO = { email: 'demo@studyp.local', password: 'demo1234' };
+  var state = {
+    plan: null,
+    tasks: new Map(),
+    subjects: new Map(),
+    sessions: [],
+    insights: null,
+    running: null,
+    awaitingGrade: null,
+    ticker: null,
+  };
+
+  function qs(sel, root) { return (root || document).querySelector(sel); }
+  function make(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  function clock(minute) {
+    var h = String(Math.floor(minute / 60)).padStart(2, '0');
+    var m = String(minute % 60).padStart(2, '0');
+    return h + ':' + m;
+  }
+  function prettyDate(key) {
+    var date = new Date(key + 'T00:00:00Z');
+    return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  }
+  function shortDay(key) {
+    var date = new Date(key + 'T00:00:00Z');
+    return {
+      name: date.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }),
+      num: date.getUTCDate(),
+    };
+  }
+  function flash(message, tone) {
+    var box = qs('#flash');
+    if (!message) { box.hidden = true; return; }
+    box.hidden = false;
+    box.textContent = message;
+    box.classList.toggle('warn', tone !== 'ok');
+  }
+
+  async function api(path, options) {
+    options = options || {};
+    var token = localStorage.getItem(TOKEN_KEY);
+    var headers = { 'content-type': 'application/json' };
+    if (token) headers.authorization = 'Bearer ' + token;
+    var response = await fetch(path, {
+      method: options.method || 'GET',
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    var body = null;
+    try { body = await response.json(); } catch (e) { body = null; }
+    if (!response.ok) {
+      var error = new Error((body && (body.message || body.error)) || response.statusText);
+      error.status = response.status;
+      throw error;
+    }
+    return body;
+  }
+
+  async function ensureToken() {
+    if (localStorage.getItem(TOKEN_KEY)) return;
+    var result = await api('/auth/login', { method: 'POST', body: DEMO });
+    localStorage.setItem(TOKEN_KEY, result.accessToken);
+    paintWho(result.user);
+  }
+
+  function paintWho(user) {
+    if (!user) return;
+    var initials = (user.name || 'Demo Student').split(' ').map(function (part) { return part.charAt(0); }).join('').slice(0, 2).toUpperCase();
+    qs('#who').textContent = user.email;
+    qs('#who-week').textContent = user.email;
+    qs('#avatar').textContent = initials;
+    qs('#avatar-week').textContent = initials;
+  }
+
+  async function load() {
+    await ensureToken();
+    // The stored plan is what the week view, the deferral actions and the
+    // insights all read, so make sure it exists before loading anything.
+    await api('/plan/generate', { method: 'POST', body: {} });
+    var results = await Promise.all([
+      api('/plan?days=7'),
+      api('/tasks'),
+      api('/subjects'),
+      api('/sessions?limit=50'),
+      api('/insights/weekly?days=7'),
+    ]);
+    state.plan = results[0];
+    state.tasks = new Map(results[1].map(function (task) { return [task.id, task]; }));
+    state.subjects = new Map(results[2].map(function (subject) { return [subject.id, subject]; }));
+    state.sessions = results[3];
+    state.insights = results[4];
+    state.running = state.sessions.filter(function (s) { return !s.endedAt; })[0] || null;
+    var ungraded = state.sessions.filter(function (s) { return s.endedAt && (s.grade === null || s.grade === undefined); });
+    state.awaitingGrade = ungraded[0] || null;
+    render();
+  }
+
+  function groupsOf(dateKey) {
+    var slots = state.plan.slots.filter(function (slot) { return slot.date === dateKey; });
+    var groups = [];
+    var index = new Map();
+    slots.forEach(function (slot) {
+      if (!index.has(slot.taskId)) {
+        var group = { taskId: slot.taskId, title: slot.title, score: slot.score, minutes: 0, sittings: [] };
+        index.set(slot.taskId, group);
+        groups.push(group);
       }
+      var group = index.get(slot.taskId);
+      group.minutes += slot.durationMinutes;
+      group.sittings.push(slot);
+    });
+    return groups;
+  }
 
-      function prettyDate(key) {
-        const date = new Date(key + 'T00:00:00Z');
-        return date.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  function subjectOf(taskId) {
+    var task = state.tasks.get(taskId);
+    if (!task) return { name: 'Unscheduled', color: '#8A8A95' };
+    var subject = state.subjects.get(task.subjectId);
+    return { name: subject ? subject.name : 'Subject', color: (subject && subject.color) || '#8A8A95' };
+  }
+
+  function whyLine(taskId) {
+    var task = state.tasks.get(taskId);
+    if (!task) return '';
+    var parts = ['priority ' + task.priority];
+    if (task.deadline) {
+      var days = Math.round((new Date(task.deadline) - new Date(state.plan.days[0] + 'T00:00:00Z')) / 86400000);
+      parts.push(days < 0 ? 'overdue' : days === 0 ? 'due today' : days === 1 ? 'due tomorrow' : 'due in ' + days + ' days');
+    } else {
+      parts.push('no deadline pressure');
+    }
+    parts.push(task.difficulty);
+    if (task.dueAt) {
+      var due = new Date(task.dueAt) <= new Date(state.plan.days[0] + 'T23:59:59Z');
+      parts.push(due ? 'review due today' : 'review not due');
+    } else {
+      parts.push('review not due');
+    }
+    return parts.join(' · ');
+  }
+
+  function sessionFor(taskId) {
+    return state.sessions.filter(function (session) { return session.taskId === taskId; });
+  }
+
+  function renderDay() {
+    var plan = state.plan;
+    var today = plan.days[0];
+    var groups = groupsOf(today);
+    var sittings = groups.reduce(function (sum, group) { return sum + group.sittings.length; }, 0);
+    var scheduled = groups.reduce(function (sum, group) { return sum + group.minutes; }, 0);
+    var perDay = Math.round(plan.capacityMinutes / plan.days.length);
+
+    qs('#day-date').textContent = prettyDate(today);
+    qs('#day-sub').textContent = groups.length + (groups.length === 1 ? ' task' : ' tasks') +
+      ' · ' + sittings + (sittings === 1 ? ' session' : ' sessions') +
+      ' · ' + scheduled + ' of ' + perDay + ' min' +
+      ' · ' + plan.deferred.length + (plan.deferred.length === 1 ? ' task deferred' : ' tasks deferred');
+
+    var list = qs('#slots');
+    list.innerHTML = '';
+    if (!groups.length) {
+      list.appendChild(make('div', 'meta', 'Nothing scheduled for today yet. Use quick add above, or Generate today.'));
+    }
+
+    var max = groups.reduce(function (top, group) { return Math.max(top, group.minutes); }, 60);
+    groups.forEach(function (group) {
+      var sessions = sessionFor(group.taskId);
+      var running = sessions.filter(function (s) { return !s.endedAt; })[0];
+      var finished = sessions.filter(function (s) { return s.endedAt; })[0];
+      var subject = subjectOf(group.taskId);
+
+      var row = make('div', 'row' + (running ? ' active' : ''));
+      row.appendChild(make('div', 'time', clock(group.sittings[0].startMinute)));
+
+      var left = make('div', 'left');
+      var check = make('span', 'check' + (finished ? ' done' : running ? ' live' : ''), finished ? '✓' : running ? '▶' : '');
+      left.appendChild(check);
+
+      var inner = make('div');
+      inner.style.minWidth = '0';
+      var tline = make('div', 'tline');
+      var title = make('div', 'title' + (finished ? ' done' : ''), group.title);
+      tline.appendChild(title);
+      if (group.sittings.length > 1) {
+        var tail = group.sittings.slice(1).map(function (s) { return s.durationMinutes; }).join(' + ');
+        tline.appendChild(make('span', 'split', group.sittings[0].durationMinutes + ' + ' + tail + ' min'));
       }
-
-      function showError(message) {
-        errorBox.textContent = message;
-        errorBox.hidden = false;
+      if (running) {
+        var timer = make('span', 'timer');
+        timer.setAttribute('data-timer', running.id);
+        timer.textContent = '…';
+        tline.appendChild(timer);
       }
+      inner.appendChild(tline);
 
-      async function api(path, options = {}) {
-        const response = await fetch(path, {
-          ...options,
-          headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+      var meta = make('div', 'meta');
+      var sq = make('span', 'sq');
+      sq.style.background = subject.color;
+      meta.appendChild(sq);
+      var metaText = ' ' + subject.name + ' · ' + group.minutes + ' min';
+      if (group.sittings.length > 1) {
+        metaText += ' now ' + group.sittings[0].durationMinutes + ' min · ' +
+          group.sittings[1].durationMinutes + ' min tail at ' + clock(group.sittings[1].startMinute);
+      }
+      meta.appendChild(document.createTextNode(metaText));
+      inner.appendChild(meta);
+
+      var bar = make('div', 'bar');
+      bar.style.setProperty('--dur', Math.round((group.minutes / max) * 100) + '%');
+      var fill = make('i');
+      fill.style.width = '100%';
+      fill.style.background = subject.color;
+      bar.appendChild(fill);
+      inner.appendChild(bar);
+
+      inner.appendChild(make('div', 'why', whyLine(group.taskId)));
+
+      var act = make('div', 'act');
+      if (running) {
+        var minutes = make('input');
+        minutes.type = 'number';
+        minutes.min = '1';
+        minutes.max = '600';
+        minutes.value = String(Math.max(1, Math.round((Date.now() - new Date(running.startedAt)) / 60000)));
+        minutes.setAttribute('aria-label', 'Actual minutes');
+        var end = make('button', 'mini', 'End session');
+        end.addEventListener('click', function () {
+          endSession(running.id, Number(minutes.value) || 1, end);
         });
-        if (!response.ok) {
-          let detail = response.statusText;
-          try {
-            const body = await response.json();
-            detail = body.message || detail;
-          } catch (_) {}
-          throw new Error(detail + ' (' + response.status + ')');
-        }
-        return response.status === 204 ? null : response.json();
-      }
-
-      // One row per task: a task split into two sittings on the same day keeps
-      // its sittings together, so 50 + 10 min is not read as two tasks.
-      function groupByTask(slots) {
-        const groups = new Map();
-        for (const slot of slots) {
-          const group = groups.get(slot.taskId);
-          if (group) {
-            group.sittings.push(slot);
-            group.minutes += slot.durationMinutes;
-          } else {
-            groups.set(slot.taskId, {
-              taskId: slot.taskId,
-              title: slot.title,
-              score: slot.score,
-              minutes: slot.durationMinutes,
-              sittings: [slot],
-            });
-          }
-        }
-        return [...groups.values()];
-      }
-
-      async function renderPlan() {
-        const token = localStorage.getItem(tokenKey);
-        if (!token) return;
-        // The week is the unit the scheduler plans in; today is its first day.
-        const plan = await api('/plan?days=7', { headers: { authorization: 'Bearer ' + token } });
-        const today = plan.days[0];
-        const todaySlots = plan.slots.filter((slot) => slot.date === today);
-        const groups = groupByTask(todaySlots);
-        const minutes = todaySlots.reduce((sum, slot) => sum + slot.durationMinutes, 0);
-        const perDay = Math.round(plan.capacityMinutes / plan.days.length);
-        dayTitle.textContent = prettyDate(today);
-        stats.innerHTML = '';
-        const addPill = (text, warn) => {
-          const pill = document.createElement('span');
-          pill.className = 'pill' + (warn ? ' warn' : '');
-          pill.textContent = text;
-          stats.appendChild(pill);
-        };
-        addPill(groups.length + (groups.length === 1 ? ' task' : ' tasks'));
-        addPill(minutes + ' min of ' + perDay);
-        if (todaySlots.length > groups.length) {
-          addPill(todaySlots.length + ' sittings');
-        }
-        if (plan.deferred.length) addPill(plan.deferred.length + ' deferred', true);
-
-        slotsList.innerHTML = '';
-        if (!groups.length) {
-          const empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Nothing scheduled for today. Add a task and it will show up here.';
-          slotsList.appendChild(empty);
-        }
-        for (const group of groups) {
-          const item = document.createElement('li');
-          const time = document.createElement('div');
-          time.className = 'time';
-          time.textContent = clock(group.sittings[0].startMinute);
-          const body = document.createElement('div');
-          const title = document.createElement('div');
-          title.className = 'title';
-          title.textContent = group.title;
-          const dur = document.createElement('div');
-          dur.className = 'dur';
-          dur.textContent = group.sittings.length > 1
-            ? group.minutes + ' minutes (' + group.sittings.map((s) => s.durationMinutes).join(' + ') + ')'
-            : group.minutes + ' minutes';
-          body.append(title, dur);
-          const score = document.createElement('div');
-          score.className = 'score';
-          score.textContent = 'score ' + group.score.toFixed(2);
-          item.append(time, body, score);
-          slotsList.appendChild(item);
-        }
-
-        if (plan.deferred.length) {
-          deferredBox.hidden = false;
-          deferredBox.textContent =
-            (plan.deferred.length === 1
-              ? '1 task did not fit the week and waits for the next free day ('
-              : plan.deferred.length + ' tasks did not fit the week and wait for the next free day (') +
-            plan.deferred.map((d) => d.title).slice(0, 3).join(', ') +
-            '). The scheduler defers work instead of overbooking a day.';
+        act.appendChild(make('span', 'hint', 'started ' + new Date(running.startedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })));
+        act.appendChild(minutes);
+        act.appendChild(end);
+      } else if (finished) {
+        act.appendChild(make('span', 'done-tag', 'done · ' + finished.actualMinutes + ' min · ' + finished.outcome.toLowerCase()));
+        if (finished.grade === null || finished.grade === undefined) {
+          var grade = make('button', 'mini', 'Grade it');
+          grade.addEventListener('click', function () { showGrade(finished); });
+          act.appendChild(grade);
         } else {
-          deferredBox.hidden = true;
+          act.appendChild(make('span', 'done-tag', 'graded ' + finished.grade + '/5'));
         }
-
-        loginCard.style.display = 'none';
-        planCard.classList.add('visible');
+      } else {
+        var start = make('button', 'mini', 'Start');
+        start.addEventListener('click', function () {
+          startSession(group.taskId, group.sittings[0].durationMinutes, start);
+        });
+        act.appendChild(start);
       }
+      inner.appendChild(act);
+      left.appendChild(inner);
+      row.appendChild(left);
+      row.appendChild(make('div', 'score', 'score ' + group.score.toFixed(2)));
+      list.appendChild(row);
+    });
 
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        errorBox.hidden = true;
-        submit.disabled = true;
-        submit.textContent = 'Signing in…';
-        try {
-          const result = await api('/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({
-              email: document.getElementById('email').value.trim(),
-              password: document.getElementById('password').value,
-            }),
-          });
-          localStorage.setItem(tokenKey, result.accessToken);
-          who.textContent = result.user.name + ' · ' + result.user.email;
-          await renderPlan();
-        } catch (error) {
-          localStorage.removeItem(tokenKey);
-          showError('Could not sign in: ' + error.message);
-        } finally {
-          submit.disabled = false;
-          submit.textContent = "Show today's plan";
+    renderRail(perDay, scheduled, groups);
+    renderTomorrow();
+    renderSubjects();
+    startTicker();
+  }
+
+  function renderRail(perDay, scheduled, groups) {
+    var plan = state.plan;
+    qs('#cap-n').textContent = scheduled;
+    qs('#cap-d').textContent = '/ ' + perDay + ' min';
+    qs('#cap-fill').style.width = Math.min(100, Math.round((scheduled / perDay) * 100)) + '%';
+    var free = Math.max(0, perDay - scheduled);
+    var last = groups.reduce(function (top, group) {
+      return Math.max(top, group.sittings[group.sittings.length - 1].startMinute + group.sittings[group.sittings.length - 1].durationMinutes);
+    }, 540);
+    qs('#cap-note').textContent = free + ' min free · next slot ' + clock(last + 10);
+
+    var list = qs('#defer-list');
+    list.innerHTML = '';
+    qs('#defer-tag').textContent = plan.deferred.length + ' deferred';
+    if (!plan.deferred.length) {
+      list.appendChild(make('div', 'meta', 'Nothing deferred: every task fits this week.'));
+    }
+    plan.deferred.forEach(function (task) {
+      var item = make('div', 'ditem');
+      item.appendChild(make('div', 'dt', task.title));
+      var message = task.reason === 'NO_CAPACITY'
+        ? task.remainingMinutes + ' min left, and the week has no free slot for it.'
+        : task.remainingMinutes + ' min. Its score is below the 1.5 deferral threshold, so it may only use what is left after the higher-scoring work.';
+      item.appendChild(make('div', 'dm', message));
+      item.appendChild(make('span', 'reason', task.reason));
+      var act = make('div', 'dact');
+      var pull = make('button', 'mini', 'Pull into today');
+      var push = make('button', 'mini', 'Tomorrow');
+      pull.addEventListener('click', function () { moveTask(task.taskId, 'today', item, pull); });
+      push.addEventListener('click', function () { moveTask(task.taskId, 'tomorrow', item, push); });
+      act.appendChild(pull);
+      act.appendChild(push);
+      item.appendChild(act);
+      list.appendChild(item);
+    });
+
+    if (state.awaitingGrade) showGrade(state.awaitingGrade);
+    else qs('#grade-card').hidden = true;
+  }
+
+  function renderTomorrow() {
+    var plan = state.plan;
+    var tomorrow = plan.days[1];
+    var box = qs('#tomorrow');
+    box.innerHTML = '';
+    var groups = groupsOf(tomorrow);
+    if (!groups.length) {
+      box.appendChild(make('span', 'meta', 'Nothing placed tomorrow yet.'));
+      return;
+    }
+    groups.forEach(function (group) {
+      var subject = subjectOf(group.taskId);
+      var chip = make('span', 'tomc');
+      var sq = make('span', 'sq');
+      sq.style.background = subject.color;
+      chip.appendChild(sq);
+      chip.appendChild(document.createTextNode(' ' + group.title + ' '));
+      var em = make('em', null, clock(group.sittings[0].startMinute) + ' · ' + group.minutes + ' min');
+      chip.appendChild(em);
+      box.appendChild(chip);
+    });
+  }
+
+  function renderSubjects() {
+    var box = qs('#subject-bars');
+    box.innerHTML = '';
+    var rows = (state.insights && state.insights.bySubject) || [];
+    if (!rows.length) {
+      box.appendChild(make('div', 'meta', 'No minutes recorded this week yet.'));
+      return;
+    }
+    var max = rows.reduce(function (top, row) { return Math.max(top, row.plannedMinutes); }, 1);
+    rows.forEach(function (row) {
+      var line = make('div', 'wkrow');
+      line.appendChild(make('span', 'wn', row.subject));
+      var bar = make('span', 'wbar');
+      var fill = make('i');
+      fill.style.width = Math.max(2, Math.round((row.plannedMinutes / max) * 100)) + '%';
+      fill.style.background = row.color || '#22D3EE';
+      bar.appendChild(fill);
+      line.appendChild(bar);
+      line.appendChild(make('span', 'wv', row.plannedMinutes + ' min'));
+      box.appendChild(line);
+    });
+    var foot = make('div', 'meta', 'Planned this week: ' + state.insights.plannedMinutes + ' min · done: ' +
+      state.insights.actualMinutes + ' min · adherence ' +
+      (state.insights.adherence === null ? 'not started' : Math.round(state.insights.adherence * 100) + '%'));
+    foot.style.marginTop = '8px';
+    box.appendChild(foot);
+  }
+
+  function renderWeek() {
+    var plan = state.plan;
+    var perDay = Math.round(plan.capacityMinutes / plan.days.length);
+    var cols = qs('#week-cols');
+    cols.innerHTML = '';
+    var busiest = { date: plan.days[0], minutes: -1 };
+
+    plan.days.forEach(function (key, index) {
+      var groups = groupsOf(key);
+      var minutes = groups.reduce(function (sum, group) { return sum + group.minutes; }, 0);
+      if (minutes > busiest.minutes) busiest = { date: key, minutes: minutes };
+
+      var col = make('div', 'col' + (index === 0 ? ' today' : ''));
+      var head = make('div', 'dh');
+      var day = shortDay(key);
+      head.appendChild(make('span', 'dn', day.name));
+      head.appendChild(make('span', 'dnum', String(day.num)));
+      col.appendChild(head);
+
+      var cap = make('div', 'cap', minutes + ' / ' + perDay + ' min');
+      if (index === 0) cap.appendChild(make('span', 'todaytag', 'today'));
+      col.appendChild(cap);
+
+      var track = make('div', 'track');
+      var fill = make('i');
+      fill.style.width = Math.min(100, Math.round((minutes / perDay) * 100)) + '%';
+      track.appendChild(fill);
+      col.appendChild(track);
+
+      var chips = make('div', 'chips');
+      if (!groups.length) {
+        chips.appendChild(make('div', 'empty', index === 6 ? 'Rest day' : 'Nothing placed'));
+      }
+      groups.forEach(function (group) {
+        var subject = subjectOf(group.taskId);
+        var chip = make('div', 'chipc');
+        chip.style.borderLeftColor = subject.color;
+        chip.appendChild(make('div', 's', subject.name));
+        chip.appendChild(make('div', 't', group.title));
+        var m = clock(group.sittings[0].startMinute) + ' · ' + group.minutes + ' min';
+        if (group.sittings.length > 1) {
+          m = clock(group.sittings[0].startMinute) + ' · ' + group.sittings.map(function (s) { return s.durationMinutes; }).join(' + ') + ' min';
         }
+        chip.appendChild(make('div', 'm', m));
+        chips.appendChild(chip);
       });
-
-      if (localStorage.getItem(tokenKey)) {
-        renderPlan().catch(() => localStorage.removeItem(tokenKey));
+      col.appendChild(chips);
+      if (index === 0 && plan.deferred.length) {
+        col.appendChild(make('div', 'dfr', plan.deferred.length + ' deferred'));
       }
-    </script>
-  </body>
+      cols.appendChild(col);
+    });
+
+    qs('#week-range').textContent = 'Week of ' + prettyDate(plan.days[0]);
+    var totalSittings = plan.slots.length;
+    qs('#week-sub').textContent = totalSittings + ' sessions · ' + plan.scheduledMinutes + ' of ' +
+      plan.capacityMinutes + ' min committed · ' + plan.deferred.length +
+      (plan.deferred.length === 1 ? ' task deferred' : ' tasks deferred') + ', none dropped';
+
+    var stats = qs('#week-stats');
+    stats.innerHTML = '';
+    var defMinutes = plan.deferred.reduce(function (sum, task) { return sum + task.remainingMinutes; }, 0);
+    [
+      { label: 'Committed this week', value: plan.scheduledMinutes, note: 'of ' + plan.capacityMinutes + ' min · ' + Math.round((plan.scheduledMinutes / plan.capacityMinutes) * 100) + '%' },
+      { label: 'Deferred, none dropped', value: plan.deferred.length, note: 'tasks · ' + defMinutes + ' min left' },
+      { label: 'Busiest day', value: shortDay(busiest.date).name + ' ' + shortDay(busiest.date).num, note: busiest.minutes + ' of ' + perDay + ' min' },
+    ].forEach(function (stat) {
+      var card = make('div', 'stat');
+      card.appendChild(make('div', 'sl', stat.label));
+      var sv = make('div', 'sv');
+      sv.appendChild(document.createTextNode(stat.value + ' '));
+      sv.appendChild(make('span', null, stat.note));
+      card.appendChild(sv);
+      stats.appendChild(card);
+    });
+
+    var legend = qs('#week-legend');
+    legend.innerHTML = '';
+    state.subjects.forEach(function (subject) {
+      var item = make('span');
+      var sq = make('i', 'sq');
+      sq.style.background = subject.color || '#22D3EE';
+      item.appendChild(sq);
+      item.appendChild(document.createTextNode(' ' + subject.name));
+      legend.appendChild(item);
+    });
+  }
+
+  function startTicker() {
+    if (state.ticker) clearInterval(state.ticker);
+    state.ticker = setInterval(function () {
+      var chips = document.querySelectorAll('[data-timer]');
+      if (!chips.length) return;
+      chips.forEach(function (chip) {
+        var session = state.sessions.filter(function (s) { return s.id === chip.getAttribute('data-timer'); })[0];
+        if (!session) return;
+        var planned = (session.plannedMinutes || 30) * 60000;
+        var elapsed = Date.now() - new Date(session.startedAt);
+        var left = Math.max(0, planned - elapsed);
+        var minutes = Math.floor(left / 60000);
+        var seconds = Math.floor((left % 60000) / 1000);
+        chip.textContent = minutes + ':' + String(seconds).padStart(2, '0') + ' left';
+      });
+    }, 1000);
+  }
+
+  function showGrade(session) {
+    var card = qs('#grade-card');
+    card.hidden = false;
+    var task = state.tasks.get(session.taskId);
+    qs('#grade-q').textContent = (task ? task.title : 'Session') + ' · ' + session.actualMinutes + ' min';
+    var pills = qs('#grade-pills');
+    pills.innerHTML = '';
+    for (var grade = 0; grade <= 5; grade += 1) {
+      (function (value) {
+        var pill = make('span', 'pill', String(value));
+        pill.setAttribute('role', 'button');
+        pill.tabIndex = 0;
+        pill.addEventListener('click', function () { gradeSession(session.id, value); });
+        pill.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); gradeSession(session.id, value); }
+        });
+        pills.appendChild(pill);
+      })(grade);
+    }
+  }
+
+  async function startSession(taskId, plannedMinutes, button) {
+    button.disabled = true;
+    button.textContent = 'Starting…';
+    try {
+      await api('/sessions', { method: 'POST', body: { taskId: taskId, plannedMinutes: plannedMinutes } });
+      await load();
+    } catch (error) {
+      flash('Could not start the session: ' + error.message);
+      button.disabled = false;
+      button.textContent = 'Start';
+    }
+  }
+
+  async function endSession(id, minutes, button) {
+    button.disabled = true;
+    button.textContent = 'Ending…';
+    try {
+      await api('/sessions/' + id + '/end', { method: 'PATCH', body: { actualMinutes: minutes } });
+      await load();
+    } catch (error) {
+      flash('Could not end the session: ' + error.message);
+      button.disabled = false;
+      button.textContent = 'End session';
+    }
+  }
+
+  async function gradeSession(id, grade) {
+    try {
+      var result = await api('/sessions/' + id + '/grade', { method: 'POST', body: { grade: grade } });
+      flash('Graded ' + grade + '/5. Next review in ' + result.review.schedule.intervalDays + ' day(s), due ' + result.review.schedule.dueAt + '.', 'ok');
+      await load();
+    } catch (error) {
+      flash('Could not grade the session: ' + error.message);
+    }
+  }
+
+  async function moveTask(taskId, action, item, button) {
+    button.disabled = true;
+    var previous = button.textContent;
+    button.textContent = 'Moving…';
+    try {
+      var result = await api('/plan/defer', { method: 'POST', body: { taskId: taskId, action: action } });
+      flash('Moved "' + result.moved.title + '" to ' + result.moved.date + ' in ' + result.moved.sittings + ' sitting(s).', 'ok');
+      await load();
+    } catch (error) {
+      var message = error.status === 409
+        ? error.message
+        : 'Could not move the task: ' + error.message;
+      var note = item.querySelector('.dmsg') || make('div', 'dmsg');
+      note.textContent = message;
+      item.appendChild(note);
+      flash(message);
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  }
+
+  async function regenerate() {
+    try {
+      await api('/plan/generate', { method: 'POST', body: {} });
+      flash('Plan regenerated for the next seven days.', 'ok');
+      await load();
+    } catch (error) {
+      flash('Could not regenerate the plan: ' + error.message);
+    }
+  }
+
+  async function quickAdd(event) {
+    event.preventDefault();
+    var input = qs('#qa-input');
+    var text = input.value.trim();
+    if (!text) return;
+    var note = qs('#qa-note');
+    note.textContent = 'Adding…';
+    try {
+      var result = await api('/tasks/quick-add', { method: 'POST', body: { text: text } });
+      var parsed = result.parsed;
+      note.textContent = 'Added "' + result.task.title + '"' +
+        (parsed.deadline ? ' · due ' + parsed.deadline : '') +
+        (parsed.estimatedMinutes ? ' · ' + parsed.estimatedMinutes + ' min' : '');
+      input.value = '';
+      await load();
+    } catch (error) {
+      note.textContent = '';
+      flash('Could not add the task: ' + error.message);
+    }
+  }
+
+  function go(view) {
+    document.body.setAttribute('data-view', view);
+    document.querySelectorAll('[data-go]').forEach(function (link) {
+      link.classList.toggle('on', link.getAttribute('data-go') === view);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function render() {
+    renderDay();
+    renderWeek();
+  }
+
+  document.addEventListener('click', function (event) {
+    var target = event.target.closest ? event.target.closest('[data-go]') : null;
+    if (!target) return;
+    event.preventDefault();
+    go(target.getAttribute('data-go'));
+  });
+
+  qs('#qa').addEventListener('submit', quickAdd);
+  qs('#generate').addEventListener('click', regenerate);
+  qs('#replan').addEventListener('click', regenerate);
+  qs('#auto-plan').addEventListener('click', regenerate);
+
+  load().catch(function (error) {
+    qs('#day-sub').textContent = 'Could not load the plan: ' + error.message;
+  });
+})();
+
+</script>
+</body>
 </html>
