@@ -39,7 +39,7 @@ export class SessionsService {
     if (session.endedAt) {
       throw new BadRequestException('That session already ended');
     }
-    return this.prisma.studySession.update({
+    const ended = await this.prisma.studySession.update({
       where: { id: session.id },
       data: {
         endedAt: new Date(),
@@ -47,6 +47,48 @@ export class SessionsService {
         outcome: outcome ?? this.inferOutcome(actualMinutes, session.plannedMinutes),
       },
     });
+    // What is left to study shrinks by what was just studied, so the sittings
+    // still booked for this task have to shrink with it. Otherwise a 60-minute
+    // task shows another 50 minutes after 40 minutes of real work.
+    await this.trimRemainingSlots(userId, session.taskId);
+    return ended;
+  }
+
+  /**
+   * Cut the task's stored slots from today onward down to its remaining
+   * estimate: keep whole sittings, shorten the boundary one, drop the rest.
+   */
+  private async trimRemainingSlots(userId: string, taskId: string): Promise<void> {
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, userId },
+      select: { estimatedMinutes: true },
+    });
+    if (!task) return;
+    const sessions = await this.prisma.studySession.findMany({
+      where: { userId, taskId, endedAt: { not: null } },
+      select: { actualMinutes: true },
+    });
+    const completed = sessions.reduce((sum, s) => sum + (s.actualMinutes ?? 0), 0);
+    const remaining = Math.max(0, task.estimatedMinutes - completed);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const slots = await this.prisma.studySlot.findMany({
+      where: { userId, taskId, date: { gte: today } },
+      orderBy: [{ date: 'asc' }, { startMinute: 'asc' }],
+    });
+    let left = remaining;
+    for (const slot of slots) {
+      if (left <= 0) {
+        await this.prisma.studySlot.delete({ where: { id: slot.id } });
+        continue;
+      }
+      if (slot.durationMinutes > left) {
+        await this.prisma.studySlot.update({ where: { id: slot.id }, data: { durationMinutes: left } });
+        left = 0;
+        continue;
+      }
+      left -= slot.durationMinutes;
+    }
   }
 
   /**
