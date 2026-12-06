@@ -2,12 +2,14 @@
 # with production dependencies only. The image applies migrations on boot so a
 # fresh volume comes up ready instead of half-migrated.
 
-FROM node:22-alpine AS deps
+# Debian slim rather than Alpine: Prisma's engine needs OpenSSL, which the
+# Alpine image does not ship, and the engine fails to load without it.
+FROM node:22-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:22-alpine AS build
+FROM node:22-slim AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json tsconfig.json tsconfig.build.json nest-cli.json ./
@@ -17,7 +19,7 @@ RUN npx prisma generate && npm run build && npm prune --omit=dev
 # prisma stays in dependencies so the runtime image can run `migrate deploy`
 # without downloading anything at container start.
 
-FROM node:22-alpine AS runtime
+FROM node:22-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
