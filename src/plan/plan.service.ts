@@ -18,7 +18,15 @@ export interface PlanResult extends Plan {
 
 export interface DeferResult {
   plan: PlanResult;
-  moved: { taskId: string; title: string; minutes: number; date: DateKey; sittings: number };
+  moved: {
+    taskId: string;
+    title: string;
+    minutes: number;
+    date: DateKey;
+    sittings: number;
+    /** True when pulling into today pushed the day past its own limit. */
+    overCapacity: boolean;
+  };
 }
 
 @Injectable()
@@ -45,6 +53,15 @@ export class PlanService {
 
     // A regeneration replaces the window, so it plans from scratch. Any other
     // call treats what is already booked as taken.
+    const done = await this.prisma.studySession.findMany({
+      where: { userId, endedAt: { not: null } },
+      select: { taskId: true, actualMinutes: true },
+    });
+    const completedMinutes = new Map<string, number>();
+    for (const session of done) {
+      completedMinutes.set(session.taskId, (completedMinutes.get(session.taskId) ?? 0) + (session.actualMinutes ?? 0));
+    }
+
     const stored = ignoreStored
       ? []
       : await this.prisma.studySlot.findMany({
@@ -63,7 +80,9 @@ export class PlanService {
       difficulty: task.difficulty as Difficulty,
       deadline: task.deadline ? toDateKey(task.deadline) : null,
       dueAt: task.dueAt ? toDateKey(task.dueAt) : null,
-      estimatedMinutes: task.estimatedMinutes,
+      // What is left of the estimate after the minutes already studied and the
+      // minutes already planned. A 60-minute task with 40 done has 20 left.
+      estimatedMinutes: Math.max(0, task.estimatedMinutes - (completedMinutes.get(task.id) ?? 0)),
       plannedMinutes: plannedMinutes.get(task.id) ?? 0,
     }));
 
@@ -160,7 +179,23 @@ export class PlanService {
     const blocks = stored
       .filter((slot) => toDateKey(slot.date) === target && slot.taskId !== taskId)
       .map((slot) => ({ startMinute: slot.startMinute, durationMinutes: slot.durationMinutes }));
-    const placements = findPlacements(blocks, minutes);
+    let placements = findPlacements(blocks, minutes);
+    let overCapacity = false;
+    if (!placements && action === 'today') {
+      // Pulling work into today is the student overriding the day's limit, so
+      // the sittings go after the last one already booked and the day is
+      // reported as over capacity. Pushing to tomorrow still respects the cap.
+      placements = [];
+      let cursor = blocks.reduce((end, block) => Math.max(end, block.startMinute + block.durationMinutes), 9 * 60);
+      let left = minutes;
+      while (left > 0) {
+        const take = Math.min(50, left);
+        placements.push({ startMinute: cursor, durationMinutes: take });
+        cursor += take + 10;
+        left -= take;
+      }
+      overCapacity = true;
+    }
     if (!placements) {
       throw new ConflictException(
         `${target} has no room for ${minutes} minutes of "${task.title}". Nothing was moved.`,
@@ -182,7 +217,7 @@ export class PlanService {
 
     return {
       plan: await this.storedPlan(userId, today, 7),
-      moved: { taskId, title: task.title, minutes, date: target, sittings: placements.length },
+      moved: { taskId, title: task.title, minutes, date: target, sittings: placements.length, overCapacity },
     };
   }
 

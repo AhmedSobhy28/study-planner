@@ -1,9 +1,10 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanService } from './plan.service';
 
-function build(tasks: unknown[] = [], slots: unknown[] = []) {
+function build(tasks: unknown[] = [], slots: unknown[] = [], sessions: unknown[] = []) {
   const prisma = {
     task: { findMany: jest.fn().mockResolvedValue(tasks) },
+    studySession: { findMany: jest.fn().mockResolvedValue(sessions) },
     studySlot: {
       findMany: jest.fn().mockResolvedValue(slots),
       deleteMany: jest.fn().mockResolvedValue({ count: slots.length }),
@@ -65,4 +66,25 @@ describe('PlanService', () => {
     expect(prisma.studySlot.deleteMany).toHaveBeenCalled();
     expect(prisma.studySlot.createMany).toHaveBeenCalled();
   });
+  it('subtracts the minutes already studied from what is left to plan', async () => {
+    const { service } = build(
+      [{ ...task, estimatedMinutes: 60 }],
+      [],
+      [{ taskId: 'task-1', actualMinutes: 40 }],
+    );
+    const plan = await service.getPlan('user-1', '2026-12-07', 1);
+    const planned = plan.slots.reduce((sum, slot) => sum + slot.durationMinutes, 0);
+    expect(planned).toBe(20);
+  });
+
+  it('treats a task with all its minutes studied as nothing left to plan', async () => {
+    const { service } = build(
+      [{ ...task, estimatedMinutes: 45 }],
+      [],
+      [{ taskId: 'task-1', actualMinutes: 45 }],
+    );
+    const plan = await service.getPlan('user-1', '2026-12-07', 1);
+    expect(plan.slots).toEqual([]);
+  });
+
 });
