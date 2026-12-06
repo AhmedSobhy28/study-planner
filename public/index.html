@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Study Planner — today</title>
+    <style>
+      :root {
+        --ink: #101828;
+        --muted: #667085;
+        --line: #e4e7ec;
+        --card: #ffffff;
+        --brand: #4f46e5;
+        --brand-soft: #eef2ff;
+        --bg: #f7f8fb;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: radial-gradient(1200px 600px at 20% -10%, #e9ecff 0%, transparent 60%), var(--bg);
+        color: var(--ink);
+        font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+        min-height: 100vh;
+      }
+      .wrap { max-width: 780px; margin: 0 auto; padding: 40px 20px 64px; }
+      header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.01em; }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+      .who { color: var(--muted); font-size: 14px; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 32px -24px rgba(16,24,40,.35); }
+      .login { padding: 24px; }
+      .login h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; }
+      .login p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+      label { display: block; font-size: 13px; font-weight: 600; color: #344054; margin-bottom: 6px; }
+      input {
+        width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+        font-size: 15px; color: var(--ink); background: #fff; outline: none;
+      }
+      input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+      .row { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+      button {
+        margin-top: 16px; width: 100%; padding: 12px 16px; border: 0; border-radius: 10px;
+        background: var(--brand); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+      }
+      button:disabled { opacity: .6; cursor: progress; }
+      .hint { margin-top: 14px; font-size: 13px; color: var(--muted); }
+      .error { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fef3f2; color: #b42318; font-size: 14px; }
+      .plan { display: none; }
+      .plan.visible { display: block; }
+      .day-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 22px; border-bottom: 1px solid var(--line); }
+      .day-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+      .stats { display: flex; gap: 8px; flex-wrap: wrap; }
+      .pill { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--brand-soft); color: #3538cd; }
+      .pill.warn { background: #fffaeb; color: #b54708; }
+      ol { list-style: none; margin: 0; padding: 8px 0; }
+      li { display: grid; grid-template-columns: 92px 1fr auto; gap: 16px; align-items: center; padding: 14px 22px; border-bottom: 1px solid var(--line); }
+      li:last-child { border-bottom: 0; }
+      .time { font-variant-numeric: tabular-nums; font-weight: 650; color: #344054; }
+      .dur { font-size: 13px; color: var(--muted); }
+      .title { font-weight: 550; }
+      .score { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .empty { padding: 28px 22px; color: var(--muted); }
+      .deferred { margin-top: 16px; padding: 16px 18px; border-radius: 12px; background: #fffaeb; border: 1px solid #fedf89; color: #93370d; font-size: 14px; }
+      footer { margin-top: 24px; color: var(--muted); font-size: 13px; }
+      footer a { color: var(--brand); text-decoration: none; }
+      @media (max-width: 560px) {
+        .row { grid-template-columns: 1fr; }
+        li { grid-template-columns: 72px 1fr; }
+        .score { grid-column: 2; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand"><span class="dot"></span> Study Planner</div>
+        <div class="who" id="who"></div>
+      </header>
+
+      <section class="card login" id="login">
+        <h1>Sign in to see today's plan</h1>
+        <p>The demo account is filled in. It has three subjects and twenty tasks.</p>
+        <form id="form">
+          <div class="row">
+            <div>
+              <label for="email">Email</label>
+              <input id="email" type="email" autocomplete="username" value="demo@studyp.local" required />
+            </div>
+            <div>
+              <label for="password">Password</label>
+              <input id="password" type="password" autocomplete="current-password" value="demo1234" required />
+            </div>
+          </div>
+          <button id="submit" type="submit">Show today's plan</button>
+          <div class="hint">Signed in against <code>/auth/login</code>, then the plan comes from <code>/plan/today</code>.</div>
+          <div class="error" id="error" hidden></div>
+        </form>
+      </section>
+
+      <section class="card plan" id="plan">
+        <div class="day-head">
+          <h2 id="day">Today</h2>
+          <div class="stats" id="stats"></div>
+        </div>
+        <ol id="slots"></ol>
+        <div class="deferred" id="deferred" hidden></div>
+      </section>
+
+      <footer>
+        <a href="/docs" target="_blank" rel="noreferrer">API documentation</a> · scheduler: weighted priority, SM-2 spaced repetition, greedy slot assignment with deferral
+      </footer>
+    </div>
+
+    <script>
+      const form = document.getElementById('form');
+      const submit = document.getElementById('submit');
+      const errorBox = document.getElementById('error');
+      const planCard = document.getElementById('plan');
+      const loginCard = document.getElementById('login');
+      const slotsList = document.getElementById('slots');
+      const stats = document.getElementById('stats');
+      const dayTitle = document.getElementById('day');
+      const deferredBox = document.getElementById('deferred');
+      const who = document.getElementById('who');
+
+      const tokenKey = 'study-planner-token';
+
+      function clock(minute) {
+        const h = String(Math.floor(minute / 60)).padStart(2, '0');
+        const m = String(minute % 60).padStart(2, '0');
+        return h + ':' + m;
+      }
+
+      function prettyDate(key) {
+        const date = new Date(key + 'T00:00:00Z');
+        return date.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      }
+
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.hidden = false;
+      }
+
+      async function api(path, options = {}) {
+        const response = await fetch(path, {
+          ...options,
+          headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+        });
+        if (!response.ok) {
+          let detail = response.statusText;
+          try {
+            const body = await response.json();
+            detail = body.message || detail;
+          } catch (_) {}
+          throw new Error(detail + ' (' + response.status + ')');
+        }
+        return response.status === 204 ? null : response.json();
+      }
+
+      async function renderPlan() {
+        const token = localStorage.getItem(tokenKey);
+        if (!token) return;
+        const plan = await api('/plan/today', { headers: { authorization: 'Bearer ' + token } });
+        dayTitle.textContent = prettyDate(plan.days[0]);
+        const minutes = plan.scheduledMinutes;
+        stats.innerHTML = '';
+        const addPill = (text, warn) => {
+          const pill = document.createElement('span');
+          pill.className = 'pill' + (warn ? ' warn' : '');
+          pill.textContent = text;
+          stats.appendChild(pill);
+        };
+        addPill(plan.slots.length + (plan.slots.length === 1 ? ' session' : ' sessions'));
+        addPill(minutes + ' min of ' + plan.capacityMinutes);
+        if (plan.overcommitted) addPill('over capacity', true);
+
+        slotsList.innerHTML = '';
+        if (!plan.slots.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'Nothing scheduled for today. Add a task and it will show up here.';
+          slotsList.appendChild(empty);
+        }
+        for (const slot of plan.slots) {
+          const item = document.createElement('li');
+          const time = document.createElement('div');
+          time.className = 'time';
+          time.textContent = clock(slot.startMinute);
+          const body = document.createElement('div');
+          const title = document.createElement('div');
+          title.className = 'title';
+          title.textContent = slot.title;
+          const dur = document.createElement('div');
+          dur.className = 'dur';
+          dur.textContent = slot.durationMinutes + ' minutes';
+          body.append(title, dur);
+          const score = document.createElement('div');
+          score.className = 'score';
+          score.textContent = 'score ' + slot.score.toFixed(2);
+          item.append(time, body, score);
+          slotsList.appendChild(item);
+        }
+
+        if (plan.deferred.length) {
+          deferredBox.hidden = false;
+          deferredBox.textContent =
+            plan.deferred.length +
+            ' task(s) did not fit today and moved to the next free day (' +
+            plan.deferred.map((d) => d.title).slice(0, 3).join(', ') +
+            ').';
+        } else {
+          deferredBox.hidden = true;
+        }
+
+        loginCard.style.display = 'none';
+        planCard.classList.add('visible');
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        errorBox.hidden = true;
+        submit.disabled = true;
+        submit.textContent = 'Signing in…';
+        try {
+          const result = await api('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({
+              email: document.getElementById('email').value.trim(),
+              password: document.getElementById('password').value,
+            }),
+          });
+          localStorage.setItem(tokenKey, result.accessToken);
+          who.textContent = result.user.name + ' · ' + result.user.email;
+          await renderPlan();
+        } catch (error) {
+          localStorage.removeItem(tokenKey);
+          showError('Could not sign in: ' + error.message);
+        } finally {
+          submit.disabled = false;
+          submit.textContent = "Show today's plan";
+        }
+      });
+
+      if (localStorage.getItem(tokenKey)) {
+        renderPlan().catch(() => localStorage.removeItem(tokenKey));
+      }
+    </script>
+  </body>
+</html>

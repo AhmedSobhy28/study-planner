@@ -15,6 +15,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY prisma ./prisma
 COPY src ./src
+COPY public ./public
 RUN npx prisma generate && npm run build && npm prune --omit=dev
 # prisma stays in dependencies so the runtime image can run `migrate deploy`
 # without downloading anything at container start.
@@ -25,6 +26,7 @@ ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
+COPY --from=build /app/public ./public
 COPY package.json ./
 EXPOSE 3000
 # migrate deploy is idempotent: it applies what is missing and does nothing else.
