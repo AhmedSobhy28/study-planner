@@ -6,6 +6,7 @@ on:
   pull_request:
 
 jobs:
+  # Fast feedback: types, lint and the unit tests. No database needed.
   check:
     runs-on: ubuntu-latest
     steps:
@@ -14,29 +15,108 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Install with the lockfile
-        if: hashFiles('package-lock.json') != ''
+      - name: Install from the lockfile
         run: npm ci
 
-      - name: Install without a lockfile
-        if: hashFiles('package.json') != '' && hashFiles('package-lock.json') == ''
-        run: npm install --no-audit --no-fund
+      - name: Prisma client
+        run: npx prisma generate
 
-      # Only runs the scripts that exist, so an empty scaffold stays green.
-      - name: Run lint, test and build
-        if: hashFiles('package.json') != ''
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # The real thing: a clean checkout, `docker compose up`, migrations against an
+  # empty database, the seed, then a login and a plan request over HTTP.
+  compose:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Start the stack the way a reader of the README would
         run: |
-          for script in lint test build; do
-            if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['$script'] ? 0 : 1)"; then
-              echo "::group::npm run $script"
-              npm run "$script"
-              echo "::endgroup::"
-            else
-              echo "No \"$script\" script in package.json yet, skipping."
-            fi
-          done
+          cp .env.example .env
+          docker compose up -d --build
 
-      - name: Nothing to install yet
-        if: hashFiles('package.json') == ''
-        run: echo "No package.json yet. The workflow will lint, test and build once the app is added."
+      - name: Wait for the API to answer its healthcheck
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/health > /tmp/health.json; then
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "The API never became healthy. Container logs:"
+          docker compose logs
+          exit 1
+
+      - name: The database must be reachable, not just the process
+        run: |
+          node -e "
+          const health = require('/tmp/health.json');
+          if (health.database !== 'up') {
+            console.error('Health says the database is ' + health.database);
+            process.exit(1);
+          }
+          console.log('Database is up.');
+          "
+
+      - name: Seed the demo account and tasks
+        run: |
+          npm ci
+          npm run db:seed
+
+      - name: Log in as the demo user and fetch today's plan
+        run: |
+          TOKEN=$(curl -fsS -X POST http://localhost:3000/auth/login \
+            -H 'content-type: application/json' \
+            -d '{"email":"demo@studyp.local","password":"demo1234"}' \
+            | node -e "let raw='';process.stdin.on('data',d=>raw+=d).on('end',()=>{const body=JSON.parse(raw);if(!body.accessToken){console.error('No token:',raw);process.exit(1)}process.stdout.write(body.accessToken)})")
+          echo "Got a JWT for the demo account."
+          curl -fsS http://localhost:3000/plan/today -H "authorization: Bearer $TOKEN" > /tmp/plan.json
+          node -e "
+          const plan = require('/tmp/plan.json');
+          console.log('days:', plan.days.join(', '));
+          console.log('slots:', plan.slots.length, 'minutes:', plan.scheduledMinutes);
+          if (!Array.isArray(plan.slots) || plan.slots.length === 0) {
+            console.error('The plan came back empty');
+            process.exit(1);
+          }
+          "
+          curl -fsS http://localhost:3000/subjects -H "authorization: Bearer $TOKEN" | node -e "let r='';process.stdin.on('data',d=>r+=d).on('end',()=>{const s=JSON.parse(r);console.log('subjects:',s.length);if(s.length!==3){process.exit(1)}})"
+
+      - name: The OpenAPI document is served
+        run: |
+          curl -fsS http://localhost:3000/docs-json > /tmp/openapi.json
+          node -e "
+          const doc = require('/tmp/openapi.json');
+          const paths = Object.keys(doc.paths);
+          console.log('documented paths:', paths.length);
+          for (const path of ['/auth/login', '/tasks', '/plan/today', '/tasks/{taskId}/reviews']) {
+            if (!paths.includes(path)) {
+              console.error('Missing from the OpenAPI document: ' + path);
+              process.exit(1);
+            }
+          }
+          "
+
+      - name: Container logs, always
+        if: always()
+        run: docker compose logs
+
+      - name: Shut down
+        if: always()
+        run: docker compose down -v
