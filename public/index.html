@@ -393,6 +393,7 @@ body[data-view="week"] #v-day{display:none}
     var response = await fetch(path, {
       method: options.method || 'GET',
       headers: headers,
+      cache: 'no-store',
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
     var body = null;
@@ -549,8 +550,8 @@ body[data-view="week"] #v-day{display:none}
       meta.appendChild(sq);
       var metaText = ' ' + subject.name + ' · ' + group.minutes + ' min';
       if (group.sittings.length > 1) {
-        metaText += ' now ' + group.sittings[0].durationMinutes + ' min · ' +
-          group.sittings[1].durationMinutes + ' min tail at ' + clock(group.sittings[1].startMinute);
+        metaText += ' (' + group.sittings.map(function (s) { return s.durationMinutes; }).join(' + ') + ')' +
+          ' · tail at ' + clock(group.sittings[1].startMinute);
       }
       meta.appendChild(document.createTextNode(metaText));
       inner.appendChild(meta);
