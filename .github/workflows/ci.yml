@@ -59,8 +59,16 @@ jobs:
             fi
             sleep 3
           done
-          echo "The API never became healthy. Container logs:"
-          docker compose logs
+          echo "The API never became healthy."
+          docker compose ps || true
+          # Surface the reason as annotations: the run summary shows them
+          # without needing to open the step log.
+          docker compose logs api 2>&1 | tail -n 15 | sed 's/%/%25/g' | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          docker compose logs db 2>&1 | tail -n 5 | sed 's/%/%25/g' | while IFS= read -r line; do
+            echo "::warning::$line"
+          done
           exit 1
 
       - name: The database must be reachable, not just the process
