@@ -316,7 +316,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
 
       <div class="card empty-state" id="empty" hidden></div>
 
-      <form class="card strip qa" id="qa" hidden>
+      <form class="card qa" id="qa" hidden>
         <input id="qa-input" autocomplete="off" placeholder="read chapter 3 tomorrow 45m" aria-label="Add a task in one line" />
         <button class="mini" type="submit">Add task</button>
         <span class="meta" id="qa-note"></span>
@@ -1539,13 +1539,6 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     qs('#signin-go').textContent = registerMode ? 'Create account' : 'Sign in';
     qs('#signin-mode').textContent = registerMode ? 'I already have an account' : 'New here? Create an account';
   });
-
-  qs('#syllabus-open').addEventListener('click', function () {
-    qs('#syllabus').hidden = !qs('#syllabus').hidden;
-    if (!qs('#syllabus').hidden) qs('#syllabus-text').focus();
-  });
-  qs('#syllabus-cancel').addEventListener('click', function () { qs('#syllabus').hidden = true; });
-  qs('#syllabus-read').addEventListener('click', function () { readSyllabus(qs('#syllabus-read')); });
 
   qs('#signin-go').addEventListener('click', function () {
     if (!registerMode) return;
