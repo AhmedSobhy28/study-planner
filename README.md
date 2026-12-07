@@ -87,6 +87,7 @@ must belong to the Vercel account, otherwise Vercel refuses to build the commit.
 | `POST` | `/sessions/:id/grade` | Grade a finished sitting 0–5, which reschedules the task with SM-2 |
 | `GET` | `/sessions` | Recent sittings |
 | `POST` | `/tasks/quick-add` | One line of text in: title, deadline and estimate out |
+| `POST` | `/tasks/parse-syllabus` | A pasted syllabus in: task rows out, nothing saved |
 | `GET` | `/insights/weekly` | Minutes per subject, planned versus actual, per-day totals |
 
 Every route except `/auth/register`, `/auth/login` and `/health` needs `Authorization: Bearer <token>`, and
@@ -183,6 +184,13 @@ A plan is only half the loop; these are the endpoints for what happens around it
   task and what was parsed: title, deadline and estimate. It reads `45m`, `1.5h`, `2 hours`, `today`,
   `tomorrow`, `in 3 days` and weekday names, and whatever is left becomes the title. The subject is the one you
   pass, or your first subject.
+- **Syllabus paste.** `POST /tasks/parse-syllabus` with `{"text": "..."}` reads the paste one piece of work
+  per line and returns rows of `{subject, title, estimatedMinutes, deadline, assumedMinutes}` plus the lines it
+  could not use in `skipped`. It recognises a subject as `[Networks] ...`, as a known subject name followed by
+  `:` or a dash, or as a short `Name:` prefix; minutes as `45m`, `45 min`, `1.5h`; deadlines as
+  `due 2026-12-20` or `due 20/12`. A line with no minutes is 30 and is flagged, section headings are reported
+  as skipped, and duplicates are dropped. Nothing is written: the page shows the rows for correction and then
+  creates the tasks through `POST /tasks`, creating any subject it does not know yet.
 - **Insights.** `GET /insights/weekly?from=&days=` returns planned minutes per subject from the stored slots,
   actual minutes from finished sessions, per-day totals with sittings and outcome counts, and adherence
   (actual ÷ planned, `null` when nothing was planned). It is numbers only; no chart is served.
