@@ -28,6 +28,7 @@ async function main(): Promise<void> {
     },
   });
 
+  await prisma.studySession.deleteMany({ where: { userId: user.id } });
   await prisma.studySlot.deleteMany({ where: { userId: user.id } });
   await prisma.review.deleteMany({ where: { userId: user.id } });
   await prisma.task.deleteMany({ where: { userId: user.id } });
@@ -68,8 +69,9 @@ async function main(): Promise<void> {
     { title: 'Exam revision: all chapters', subject: 2, difficulty: 'HARD', minutes: 60, inDays: 20, priority: 5 },
   ] as const;
 
+  const created: { id: string; title: string }[] = [];
   for (const task of tasks) {
-    await prisma.task.create({
+    const row = await prisma.task.create({
       data: {
         userId: user.id,
         subjectId: subjects[task.subject].id,
@@ -81,9 +83,64 @@ async function main(): Promise<void> {
         dueAt: daysFromNow(0),
       },
     });
+    created.push({ id: row.id, title: row.title });
   }
 
-  console.log(`Seeded ${tasks.length} tasks for ${DEMO_EMAIL} (password: ${DEMO_PASSWORD}).`);
+  // Two sittings the demo account has already done, one of them graded, so the
+  // reviews page has real history and the day shows progress rather than a wall
+  // of untouched work. Grading goes through the same SM-2 arithmetic the API
+  // uses, so the next due dates are the ones the planner would produce.
+  const sittings = [
+    { title: 'Subnetting practice: /26 and /27', minutes: 40, grade: 4, daysAgo: 1 },
+    { title: 'Process scheduling: round robin', minutes: 30, grade: 3, daysAgo: 1 },
+  ];
+  for (const sitting of sittings) {
+    const task = created.find((row) => row.title === sitting.title);
+    if (!task) continue;
+    const reviewedAt = daysFromNow(-sitting.daysAgo);
+    const intervalAfter = sitting.grade >= 4 ? 1 : 1;
+    const review = await prisma.review.create({
+      data: {
+        taskId: task.id,
+        userId: user.id,
+        grade: sitting.grade,
+        easeFactorBefore: 2.5,
+        easeFactorAfter: sitting.grade >= 4 ? 2.5 : 2.36,
+        intervalBefore: 0,
+        intervalAfter,
+        repetitionsAfter: 1,
+        reviewedAt,
+      },
+    });
+    await prisma.task.update({
+      where: { id: task.id },
+      data: {
+        easeFactor: sitting.grade >= 4 ? 2.5 : 2.36,
+        intervalDays: intervalAfter,
+        repetitions: 1,
+        lastReviewedAt: reviewedAt,
+        dueAt: daysFromNow(sitting.grade >= 4 ? 1 : 1),
+      },
+    });
+    const startedAt = new Date(reviewedAt);
+    startedAt.setUTCHours(9, 0, 0, 0);
+    const endedAt = new Date(startedAt.getTime() + sitting.minutes * 60 * 1000);
+    await prisma.studySession.create({
+      data: {
+        userId: user.id,
+        taskId: task.id,
+        startedAt,
+        endedAt,
+        plannedMinutes: sitting.minutes,
+        actualMinutes: sitting.minutes,
+        outcome: 'PARTIAL',
+        grade: sitting.grade,
+        reviewId: review.id,
+      },
+    });
+  }
+
+  console.log(`Seeded ${tasks.length} tasks and ${sittings.length} graded sittings for ${DEMO_EMAIL} (password: ${DEMO_PASSWORD}).`);
 }
 
 main()

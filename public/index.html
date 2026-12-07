@@ -227,7 +227,14 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     padding:8px 9px;font:inherit;font-size:13px;min-width:0;width:100%}
   .sylhead{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 84px 132px;gap:8px;
     font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#71717A;padding:10px 0 4px}
-  @media (max-width:720px){ .sylrow,.sylhead{grid-template-columns:minmax(0,1fr) 80px} .sylhead span:nth-child(2),.sylhead span:nth-child(4){display:none} .sylrow select,.sylrow input[type=date]{display:none} }
+  @media (max-width:720px){
+    .sylhead{display:none}
+    .sylrow{grid-template-columns:minmax(0,1fr) 96px;grid-template-areas:"title title" "subject minutes" "deadline deadline";row-gap:8px}
+    .sylrow > input:nth-child(1){grid-area:title}
+    .sylrow > select{grid-area:subject}
+    .sylrow > input:nth-child(3){grid-area:minutes}
+    .sylrow > input:nth-child(4){grid-area:deadline}
+  }
   .chip{max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .signin{padding:22px;margin-top:18px}
   .signin h2{margin:0 0 6px;font-size:20px;letter-spacing:-.01em}
@@ -740,8 +747,8 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
   function subjectOptions(selected) {
     var names = [...state.subjects.values()].map(function (subject) { return subject.name; });
     syllabusRows.forEach(function (row) { if (row.subject && names.indexOf(row.subject) === -1) names.push(row.subject); });
-    if (!names.length) names.push('General');
-    return names.map(function (name) {
+    var head = '<option value=""' + (selected ? '' : ' selected') + '>Choose a subject</option>';
+    return head + names.map(function (name) {
       return '<option value="' + name.replace(/"/g, '&quot;') + '"' + (name === selected ? ' selected' : '') + '>' + name + '</option>';
     }).join('');
   }
@@ -757,6 +764,13 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     ['Task', 'Subject', 'Minutes', 'Deadline'].forEach(function (label) { head.appendChild(make('span', null, label)); });
     out.appendChild(head);
 
+    var unassigned = syllabusRows.filter(function (row) { return !row.subject; }).length;
+    if (unassigned) {
+      var warn = make('div', 'note warn');
+      warn.textContent = unassigned + (unassigned === 1 ? ' row has' : ' rows have') + ' no subject yet. Pick one for each before adding.';
+      out.appendChild(warn);
+    }
+
     syllabusRows.forEach(function (row, index) {
       var line = make('div', 'sylrow');
       var title = make('input');
@@ -768,8 +782,12 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       var select = make('select');
       select.setAttribute('aria-label', 'Subject');
       select.innerHTML = subjectOptions(row.subject);
-      row.subject = select.value;
-      select.addEventListener('change', function () { row.subject = select.value; });
+      row.subject = select.value || null;
+      select.addEventListener('change', function () {
+        row.subject = select.value || null;
+        line.classList.toggle('needs-subject', !row.subject);
+      });
+      if (!row.subject) line.classList.add('needs-subject');
       line.appendChild(select);
 
       var minutes = make('input');
@@ -788,6 +806,12 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       deadline.addEventListener('input', function () { row.deadline = deadline.value || null; });
       line.appendChild(deadline);
 
+      if (row.defaulted) {
+        var flag = make('div', 'meta');
+        flag.style.gridColumn = '1 / -1';
+        flag.textContent = 'No subject on this line, so it is set to ' + row.subject + '. Change it if that is wrong.';
+        line.appendChild(flag);
+      }
       out.appendChild(line);
     });
 
@@ -808,10 +832,15 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     button.textContent = 'Reading…';
     try {
       var result = await api('/tasks/parse-syllabus', { method: 'POST', body: { text: text } });
+      var fallback = state.subjects.size ? [...state.subjects.values()][0].name : null;
       syllabusRows = result.rows.map(function (row) {
+        // A line with no subject stays unassigned unless there is exactly one
+        // subject to fall back on, and then the row says it was defaulted.
+        var subject = row.subject || (state.subjects.size === 1 ? fallback : null);
         return {
           title: row.title,
-          subject: row.subject || (state.subjects.size ? [...state.subjects.values()][0].name : 'General'),
+          subject: subject,
+          defaulted: !row.subject && !!subject,
           estimatedMinutes: row.estimatedMinutes,
           deadline: row.deadline,
           assumedMinutes: row.assumedMinutes
@@ -833,13 +862,19 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
   async function addSyllabusTasks(button) {
     var rows = syllabusRows.filter(function (row) { return row.title.trim(); });
     if (!rows.length) return;
+    var missing = rows.filter(function (row) { return !row.subject; }).length;
+    if (missing) {
+      flash(missing + (missing === 1 ? ' row still needs' : ' rows still need') + ' a subject.');
+      return;
+    }
     button.disabled = true;
     button.textContent = 'Adding…';
     var byName = new Map([...state.subjects.values()].map(function (subject) { return [subject.name.toLowerCase(), subject.id]; }));
     var created = 0;
     try {
       for (var row of rows) {
-        var name = (row.subject || 'General').trim();
+        var name = (row.subject || '').trim();
+        if (!name) throw new Error('a row has no subject');
         var key = name.toLowerCase();
         var subjectId = byName.get(key);
         if (!subjectId) {
