@@ -631,6 +631,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     qs('#subject-bars-card').hidden = bare;
     qs('#score-legend').hidden = bare;
     qs('#def').hidden = bare;
+    qs('#cap-note').hidden = bare;
     qs('#slots').hidden = bare;
     qs('#generate').hidden = noSubjects;
     qs('#replan').hidden = noSubjects;
@@ -701,6 +702,9 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     var perDay = Math.round(plan.capacityMinutes / plan.days.length);
 
     qs('#day-date').textContent = prettyDate(today);
+    if (!state.subjects.size && !state.tasks.size) {
+      qs('#day-sub').textContent = '';
+    }
     qs('#day-sub').textContent = groups.length + (groups.length === 1 ? ' task' : ' tasks') +
       ' · ' + sittings + (sittings === 1 ? ' session' : ' sessions') +
       ' · ' + scheduled + ' of ' + perDay + ' min' +
@@ -1156,14 +1160,21 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     state.plan.slots.forEach(function (slot) {
       var task = state.tasks.get(slot.taskId);
       if (!task) return;
-      var row = perSubject.get(task.subjectId) || { planned: 0, tasks: new Set() };
+      var row = perSubject.get(task.subjectId) || { planned: 0 };
       row.planned += slot.durationMinutes;
-      row.tasks.add(task.id);
       perSubject.set(task.subjectId, row);
     });
-    var taskCounts = new Map();
+    var done = new Map();
+    (state.insights.bySubject || []).forEach(function (row) {
+      done.set(row.subjectId, row.actualMinutes || 0);
+    });
+
+    var today = state.plan.days[0];
+    var tasksBySubject = new Map();
     state.tasks.forEach(function (task) {
-      taskCounts.set(task.subjectId, (taskCounts.get(task.subjectId) || 0) + 1);
+      var list = tasksBySubject.get(task.subjectId) || [];
+      list.push(task);
+      tasksBySubject.set(task.subjectId, list);
     });
 
     var list = qs('#subjects-list');
@@ -1173,19 +1184,42 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       ' · ' + state.tasks.size + ' tasks · ' + state.plan.scheduledMinutes + ' min planned this week';
 
     subjects.forEach(function (subject) {
-      var row = perSubject.get(subject.id) || { planned: 0, tasks: new Set() };
+      var row = perSubject.get(subject.id) || { planned: 0 };
+      var tasks = tasksBySubject.get(subject.id) || [];
+      var planned = row.planned;
+      var actual = done.get(subject.id) || 0;
+      var due = tasks.filter(function (task) {
+        return task.dueAt && new Date(task.dueAt) <= new Date(today + 'T23:59:59Z');
+      });
+      var next = tasks
+        .filter(function (task) { return task.dueAt; })
+        .sort(function (a, b) { return new Date(a.dueAt) - new Date(b.dueAt); })[0];
+
+      var block = make('div', 'subrow');
+      block.style.padding = '12px 0';
+      block.style.borderTop = '1px solid rgba(255,255,255,.06)';
+
       var line = make('div', 'wkrow');
-      line.style.marginBottom = '10px';
       line.appendChild(make('span', 'wn', subject.name));
       var bar = make('span', 'wbar');
       var fill = make('i');
-      var share = state.plan.scheduledMinutes ? Math.round((row.planned / state.plan.scheduledMinutes) * 100) : 0;
+      var share = state.plan.scheduledMinutes ? Math.round((planned / state.plan.scheduledMinutes) * 100) : 0;
       fill.style.width = Math.max(2, share) + '%';
       fill.style.background = subject.color || '#22D3EE';
       bar.appendChild(fill);
       line.appendChild(bar);
-      line.appendChild(make('span', 'wv', row.planned + ' min · ' + (taskCounts.get(subject.id) || 0) + ' tasks'));
-      list.appendChild(line);
+      line.appendChild(make('span', 'wv', planned + ' min planned'));
+      block.appendChild(line);
+
+      var detail = make('div', 'meta');
+      detail.style.marginTop = '6px';
+      var days = next ? Math.round((new Date(next.dueAt) - new Date(today + 'T00:00:00Z')) / 86400000) : null;
+      var when = days === null ? 'nothing due' : days < 0 ? Math.abs(days) + ' days overdue' : days === 0 ? 'due today' : 'due in ' + days + (days === 1 ? ' day' : ' days');
+      detail.textContent = actual + ' min done · ' + tasks.length + (tasks.length === 1 ? ' task' : ' tasks') +
+        ' · ' + due.length + ' due now' +
+        (next ? ' · next: ' + next.title + ', ' + when : ' · no deadline set');
+      block.appendChild(detail);
+      list.appendChild(block);
     });
     if (!subjects.length) {
       list.appendChild(make('div', 'meta', 'No subjects yet.'));
