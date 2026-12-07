@@ -218,10 +218,6 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
   /* real-front-end additions on top of the mock's sheet */
   [hidden]{display:none !important}
   .chip{max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  @media (max-width:560px){
-    .chip{display:none}
-    header .right{gap:0}
-  }
   .signin{padding:22px;margin-top:18px}
   .signin h2{margin:0 0 6px;font-size:20px;letter-spacing:-.01em}
   .signin p{margin:0 0 16px;color:#A1A1AA;font-size:13.5px}
@@ -252,6 +248,12 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
   .done-tag{font-size:12px;color:#8A8A95}
   .dmsg{font-size:12.5px;color:#FCD34D;margin-top:6px}
 
+  /* narrow screens: the avatar carries the identity, the address does not fit */
+  @media (max-width:640px){
+    header .chip{display:none !important}
+    header .right{gap:0}
+    .chip{max-width:22ch}
+  }
 </style>
 </head>
 <body data-view="day">
