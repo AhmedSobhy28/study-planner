@@ -218,6 +218,13 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
   /* real-front-end additions on top of the mock's sheet */
   [hidden]{display:none !important}
   .wv{white-space:nowrap}
+  /* the subject row carries a word ("min planned"), so it sizes to its text */
+  .subjline .wn{width:auto;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .subjline .wv{width:auto;text-align:right}
+  @media (max-width:720px){
+    .subjline{flex-wrap:wrap;row-gap:6px}
+    .subjline .wn{flex:1 1 100%;width:100%}
+  }
   .syl{margin-top:12px}
   .syl textarea{width:100%;background:#101014;border:1px solid #2A2A31;color:#F4F4F5;border-radius:12px;
     padding:12px 13px;font:inherit;font-size:13.5px;line-height:1.6;resize:vertical}
@@ -1106,7 +1113,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     var max = rows.reduce(function (top, row) { return Math.max(top, row.minutes); }, 1);
     rows.forEach(function (row) {
       var subject = state.subjects.get(row.subjectId) || { name: 'Subject', color: '#22D3EE' };
-      var line = make('div', 'wkrow');
+      var line = make('div', 'wkrow subjline');
       line.appendChild(make('span', 'wn', subject.name));
       var bar = make('span', 'wbar');
       var fill = make('i');
@@ -1414,7 +1421,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       block.style.padding = '12px 0';
       block.style.borderTop = '1px solid rgba(255,255,255,.06)';
 
-      var line = make('div', 'wkrow');
+      var line = make('div', 'wkrow subjline');
       line.appendChild(make('span', 'wn', subject.name));
       var bar = make('span', 'wbar');
       var fill = make('i');
