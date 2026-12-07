@@ -67,6 +67,7 @@ async function main(): Promise<void> {
     { title: 'Threads vs processes', subject: 2, difficulty: 'EASY', minutes: 25, inDays: 12, priority: 2 },
     { title: 'Semaphores and mutexes', subject: 2, difficulty: 'MEDIUM', minutes: 40, inDays: 15, priority: 3 },
     { title: 'Exam revision: all chapters', subject: 2, difficulty: 'HARD', minutes: 60, inDays: 20, priority: 5 },
+    { title: 'Practice exam: full paper', subject: 2, difficulty: 'HARD', minutes: 90, inDays: 18, priority: 2 },
   ] as const;
 
   const created: { id: string; title: string }[] = [];
