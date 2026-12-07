@@ -217,6 +217,11 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
 
   /* real-front-end additions on top of the mock's sheet */
   [hidden]{display:none !important}
+  .chip{max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:560px){
+    .chip{display:none}
+    header .right{gap:0}
+  }
   .signin{padding:22px;margin-top:18px}
   .signin h2{margin:0 0 6px;font-size:20px;letter-spacing:-.01em}
   .signin p{margin:0 0 16px;color:#A1A1AA;font-size:13.5px}
@@ -293,7 +298,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
 
       <div class="card tl" id="slots"></div>
 
-      <div class="note"><b>Score</b> = priority × deadline × difficulty × due-boost. The highest score takes the next free slot.</div>
+      <div class="note" id="score-legend"><b>Score</b> = priority × deadline × difficulty × due-boost. The highest score takes the next free slot.</div>
       <div class="note warn" id="flash" hidden></div>
 
       <div class="card strip" id="tomorrow-strip">
@@ -301,7 +306,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
         <div class="tom" id="tomorrow"></div>
       </div>
 
-      <div class="card strip wkcard" style="margin-top:12px;flex-direction:column;align-items:stretch;gap:9px">
+      <div class="card strip wkcard" id="subject-bars-card" style="margin-top:12px;flex-direction:column;align-items:stretch;gap:9px">
         <div class="lbl">This week by subject</div>
         <div id="subject-bars"></div>
       </div>
@@ -613,6 +618,14 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     var box = qs('#empty');
     var noSubjects = state.subjects.size === 0;
     var noTasks = state.tasks.size === 0;
+    var bare = noSubjects && noTasks;
+    // On an empty account only the empty card and the capacity card belong on
+    // screen: no dead boxes, no buttons that cannot do anything.
+    qs('#tomorrow-strip').hidden = bare;
+    qs('#subject-bars-card').hidden = bare;
+    qs('#score-legend').hidden = bare;
+    qs('#generate').hidden = noSubjects;
+    qs('#replan').hidden = noSubjects;
     if (!noSubjects && !noTasks) {
       box.hidden = true;
       qs('#qa').hidden = false;
@@ -687,7 +700,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
 
     var list = qs('#slots');
     list.innerHTML = '';
-    if (!groups.length) {
+    if (!groups.length && state.tasks.size) {
       list.appendChild(make('div', 'meta', 'Nothing scheduled for today yet. Use quick add above, or Generate today.'));
     }
 
