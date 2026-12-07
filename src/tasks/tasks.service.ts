@@ -4,11 +4,17 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { QuickAddDto } from './dto/quick-add.dto';
 import { parseQuickAdd } from './quick-add';
+import { SyllabusParse, parseSyllabus } from './syllabus';
 import { toDateKey } from '../scheduler/dates';
 import { QueryTasksDto } from './dto/query-tasks.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 
 export const DEFAULT_ESTIMATED_MINUTES = 30;
+
+export interface SyllabusPreview extends SyllabusParse {
+  today: string;
+  subjects: { id: string; name: string }[];
+}
 
 @Injectable()
 export class TasksService {
@@ -23,6 +29,26 @@ export class TasksService {
       },
       orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }],
     });
+  }
+
+  /**
+   * Read a pasted syllabus without writing anything. The page shows the rows,
+   * the student corrects what the parser had to assume, and the normal
+   * create-task path stores what they kept.
+   */
+  async parseSyllabus(userId: string, text: string): Promise<SyllabusPreview> {
+    const subjects = await this.prisma.subject.findMany({
+      where: { userId },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    const today = toDateKey(new Date());
+    const parse = parseSyllabus(
+      text,
+      subjects.map((subject) => subject.name),
+      today,
+    );
+    return { ...parse, today, subjects };
   }
 
   async create(userId: string, dto: CreateTaskDto): Promise<Task> {

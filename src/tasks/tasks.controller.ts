@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { QueryTasksDto } from './dto/query-tasks.dto';
+import { ParseSyllabusDto } from './dto/parse-syllabus.dto';
 import { QuickAddDto } from './dto/quick-add.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TasksService } from './tasks.service';
@@ -32,6 +33,16 @@ export class TasksController {
   @ApiOperation({ summary: 'Add a task from one line of text: "read chapter 3 tomorrow 45m"' })
   quickAdd(@CurrentUser() user: AuthUser, @Body() dto: QuickAddDto) {
     return this.tasks.quickAdd(user.userId, dto);
+  }
+
+  @Post('parse-syllabus')
+  @ApiOperation({
+    summary: 'Read a pasted syllabus into task rows without saving anything',
+    description:
+      'One row per line: an optional subject, a title, minutes and a deadline. Rows the parser could not use come back in `skipped`; minutes it had to assume are flagged. Nothing is written until you POST /tasks.',
+  })
+  parseSyllabus(@CurrentUser() user: AuthUser, @Body() dto: ParseSyllabusDto) {
+    return this.tasks.parseSyllabus(user.userId, dto.text);
   }
 
   @Post()

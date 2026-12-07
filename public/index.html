@@ -218,6 +218,16 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
   /* real-front-end additions on top of the mock's sheet */
   [hidden]{display:none !important}
   .wv{white-space:nowrap}
+  .syl{margin-top:12px}
+  .syl textarea{width:100%;background:#101014;border:1px solid #2A2A31;color:#F4F4F5;border-radius:12px;
+    padding:12px 13px;font:inherit;font-size:13.5px;line-height:1.6;resize:vertical}
+  .sylrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 84px 132px;gap:8px;align-items:center;
+    padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
+  .sylrow input,.sylrow select{background:#101014;border:1px solid #2A2A31;color:#F4F4F5;border-radius:9px;
+    padding:8px 9px;font:inherit;font-size:13px;min-width:0;width:100%}
+  .sylhead{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 84px 132px;gap:8px;
+    font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#71717A;padding:10px 0 4px}
+  @media (max-width:720px){ .sylrow,.sylhead{grid-template-columns:minmax(0,1fr) 80px} .sylhead span:nth-child(2),.sylhead span:nth-child(4){display:none} .sylrow select,.sylrow input[type=date]{display:none} }
   .chip{max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .signin{padding:22px;margin-top:18px}
   .signin h2{margin:0 0 6px;font-size:20px;letter-spacing:-.01em}
@@ -296,7 +306,22 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
         <input id="qa-input" autocomplete="off" placeholder="read chapter 3 tomorrow 45m" aria-label="Add a task in one line" />
         <button class="mini" type="submit">Add task</button>
         <span class="meta" id="qa-note"></span>
+        <button class="mini ghost" type="button" id="syllabus-open">Paste a syllabus</button>
       </form>
+
+      <div class="card pad syl" id="syllabus" hidden>
+        <div class="eyebrow">Paste a syllabus</div>
+        <div class="meta" style="margin:6px 0 10px">
+          One line per piece of work. A subject, minutes and a date are picked up when they are there, for example
+          "Computer Networks: Subnetting practice 45 min due 2026-12-20". Nothing is saved until you press Add.
+        </div>
+        <textarea id="syllabus-text" rows="6" placeholder="Computer Networks: Subnetting practice 45 min&#10;Operating Systems: Round robin scheduling 1h due 2026-12-12&#10;Read chapter 3 and take notes"></textarea>
+        <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn" type="button" id="syllabus-read" style="max-width:200px">Read it</button>
+          <button class="btn ghost" type="button" id="syllabus-cancel" style="max-width:140px">Close</button>
+        </div>
+        <div id="syllabus-out"></div>
+      </div>
 
       <div class="card tl" id="slots"></div>
 
@@ -663,6 +688,15 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       form.appendChild(input);
       form.appendChild(add);
       box.appendChild(form);
+
+      var paste = make('button', 'btn ghost', 'Or paste your whole syllabus');
+      paste.style.marginTop = '12px';
+      paste.addEventListener('click', function () {
+        qs('#syllabus').hidden = false;
+        qs('#syllabus-text').focus();
+        qs('#syllabus').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      box.appendChild(paste);
       return;
     }
 
@@ -671,6 +705,14 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     var start = make('button', 'btn', 'Add your first task');
     start.addEventListener('click', function () { qs('#qa').hidden = false; qs('#qa-input').focus(); box.hidden = true; });
     box.appendChild(start);
+    var paste = make('button', 'btn ghost', 'Or paste a syllabus');
+    paste.style.marginTop = '12px';
+    paste.addEventListener('click', function () {
+      qs('#syllabus').hidden = false;
+      qs('#syllabus-text').focus();
+      qs('#syllabus').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    box.appendChild(paste);
   }
 
   async function addSubject(name, button) {
@@ -689,6 +731,137 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       flash('Could not add the subject: ' + error.message);
       button.disabled = false;
       button.textContent = 'Add subject';
+    }
+  }
+
+
+  var syllabusRows = [];
+
+  function subjectOptions(selected) {
+    var names = [...state.subjects.values()].map(function (subject) { return subject.name; });
+    syllabusRows.forEach(function (row) { if (row.subject && names.indexOf(row.subject) === -1) names.push(row.subject); });
+    if (!names.length) names.push('General');
+    return names.map(function (name) {
+      return '<option value="' + name.replace(/"/g, '&quot;') + '"' + (name === selected ? ' selected' : '') + '>' + name + '</option>';
+    }).join('');
+  }
+
+  function renderSyllabus() {
+    var out = qs('#syllabus-out');
+    out.innerHTML = '';
+    if (!syllabusRows.length) {
+      out.appendChild(make('div', 'meta', 'Nothing readable on those lines. One piece of work per line.'));
+      return;
+    }
+    var head = make('div', 'sylhead');
+    ['Task', 'Subject', 'Minutes', 'Deadline'].forEach(function (label) { head.appendChild(make('span', null, label)); });
+    out.appendChild(head);
+
+    syllabusRows.forEach(function (row, index) {
+      var line = make('div', 'sylrow');
+      var title = make('input');
+      title.value = row.title;
+      title.setAttribute('aria-label', 'Task title');
+      title.addEventListener('input', function () { row.title = title.value; });
+      line.appendChild(title);
+
+      var select = make('select');
+      select.setAttribute('aria-label', 'Subject');
+      select.innerHTML = subjectOptions(row.subject);
+      row.subject = select.value;
+      select.addEventListener('change', function () { row.subject = select.value; });
+      line.appendChild(select);
+
+      var minutes = make('input');
+      minutes.type = 'number';
+      minutes.min = '5';
+      minutes.max = '600';
+      minutes.value = row.estimatedMinutes;
+      minutes.setAttribute('aria-label', 'Minutes');
+      minutes.addEventListener('input', function () { row.estimatedMinutes = Number(minutes.value) || 30; });
+      line.appendChild(minutes);
+
+      var deadline = make('input');
+      deadline.type = 'date';
+      deadline.value = row.deadline || '';
+      deadline.setAttribute('aria-label', 'Deadline');
+      deadline.addEventListener('input', function () { row.deadline = deadline.value || null; });
+      line.appendChild(deadline);
+
+      out.appendChild(line);
+    });
+
+    var add = make('button', 'btn', 'Add ' + syllabusRows.length + (syllabusRows.length === 1 ? ' task' : ' tasks'));
+    add.style.maxWidth = '260px';
+    add.style.marginTop = '14px';
+    add.addEventListener('click', function () { addSyllabusTasks(add); });
+    out.appendChild(add);
+  }
+
+  async function readSyllabus(button) {
+    var text = qs('#syllabus-text').value;
+    if (!text.trim()) {
+      flash('Paste the syllabus first.');
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'Reading…';
+    try {
+      var result = await api('/tasks/parse-syllabus', { method: 'POST', body: { text: text } });
+      syllabusRows = result.rows.map(function (row) {
+        return {
+          title: row.title,
+          subject: row.subject || (state.subjects.size ? [...state.subjects.values()][0].name : 'General'),
+          estimatedMinutes: row.estimatedMinutes,
+          deadline: row.deadline,
+          assumedMinutes: row.assumedMinutes
+        };
+      });
+      renderSyllabus();
+      var assumed = result.rows.filter(function (row) { return row.assumedMinutes; }).length;
+      var note = result.rows.length + ' rows read';
+      if (assumed) note += ' · ' + assumed + ' had no minutes, 30 assumed';
+      if (result.skipped.length) note += ' · ' + result.skipped.length + ' lines ignored';
+      flash(note, 'ok');
+    } catch (error) {
+      flash('Could not read that: ' + error.message);
+    }
+    button.disabled = false;
+    button.textContent = 'Read it';
+  }
+
+  async function addSyllabusTasks(button) {
+    var rows = syllabusRows.filter(function (row) { return row.title.trim(); });
+    if (!rows.length) return;
+    button.disabled = true;
+    button.textContent = 'Adding…';
+    var byName = new Map([...state.subjects.values()].map(function (subject) { return [subject.name.toLowerCase(), subject.id]; }));
+    var created = 0;
+    try {
+      for (var row of rows) {
+        var name = (row.subject || 'General').trim();
+        var key = name.toLowerCase();
+        var subjectId = byName.get(key);
+        if (!subjectId) {
+          var subject = await api('/subjects', { method: 'POST', body: { name: name } });
+          subjectId = subject.id;
+          byName.set(key, subjectId);
+        }
+        var body = { title: row.title.trim(), subjectId: subjectId, estimatedMinutes: row.estimatedMinutes };
+        if (row.deadline) body.deadline = row.deadline;
+        await api('/tasks', { method: 'POST', body: body });
+        created += 1;
+      }
+      flash('Added ' + created + (created === 1 ? ' task' : ' tasks') + '. Press Generate today to place them.', 'ok');
+      syllabusRows = [];
+      qs('#syllabus-text').value = '';
+      qs('#syllabus-out').innerHTML = '';
+      qs('#syllabus').hidden = true;
+      await load();
+    } catch (error) {
+      flash('Added ' + created + ' of ' + rows.length + ', then: ' + error.message);
+      button.disabled = false;
+      button.textContent = 'Add ' + rows.length + ' tasks';
     }
   }
 
@@ -1291,6 +1464,13 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
   qs('#replan').addEventListener('click', regenerate);
   qs('#auto-plan').addEventListener('click', regenerate);
 
+  qs('#syllabus-open').addEventListener('click', function () {
+    qs('#syllabus').hidden = !qs('#syllabus').hidden;
+    if (!qs('#syllabus').hidden) qs('#syllabus-text').focus();
+  });
+  qs('#syllabus-cancel').addEventListener('click', function () { qs('#syllabus').hidden = true; });
+  qs('#syllabus-read').addEventListener('click', function () { readSyllabus(qs('#syllabus-read')); });
+
   qs('#signin-go').addEventListener('click', function () {
     if (registerMode) return;
     var email = qs('#signin-email').value.trim();
@@ -1311,6 +1491,13 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     qs('#signin-go').textContent = registerMode ? 'Create account' : 'Sign in';
     qs('#signin-mode').textContent = registerMode ? 'I already have an account' : 'New here? Create an account';
   });
+
+  qs('#syllabus-open').addEventListener('click', function () {
+    qs('#syllabus').hidden = !qs('#syllabus').hidden;
+    if (!qs('#syllabus').hidden) qs('#syllabus-text').focus();
+  });
+  qs('#syllabus-cancel').addEventListener('click', function () { qs('#syllabus').hidden = true; });
+  qs('#syllabus-read').addEventListener('click', function () { readSyllabus(qs('#syllabus-read')); });
 
   qs('#signin-go').addEventListener('click', function () {
     if (!registerMode) return;
