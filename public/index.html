@@ -702,13 +702,13 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     var perDay = Math.round(plan.capacityMinutes / plan.days.length);
 
     qs('#day-date').textContent = prettyDate(today);
-    if (!state.subjects.size && !state.tasks.size) {
-      qs('#day-sub').textContent = '';
-    }
     qs('#day-sub').textContent = groups.length + (groups.length === 1 ? ' task' : ' tasks') +
       ' · ' + sittings + (sittings === 1 ? ' session' : ' sessions') +
       ' · ' + scheduled + ' of ' + perDay + ' min' +
       ' · ' + plan.deferred.length + (plan.deferred.length === 1 ? ' task deferred' : ' tasks deferred');
+    if (!state.subjects.size && !state.tasks.size) {
+      qs('#day-sub').textContent = '';
+    }
 
     var list = qs('#slots');
     list.innerHTML = '';
@@ -972,9 +972,11 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       cols.appendChild(col);
     });
 
+    qs('#week-stats').hidden = !plan.slots.length;
     if (!plan.slots.length) {
       cols.innerHTML = '';
       var emptyWeek = make('div', 'card empty-state');
+      emptyWeek.style.gridColumn = '1 / -1';
       emptyWeek.appendChild(make('h2', null, 'Nothing planned this week'));
       emptyWeek.appendChild(make('p', null, 'Once you have subjects and tasks, press Auto-plan the week and the scheduler fills the seven days.'));
       var goDay = make('button', 'btn', 'Go to today');
