@@ -217,6 +217,7 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
 
   /* real-front-end additions on top of the mock's sheet */
   [hidden]{display:none !important}
+  .wv{white-space:nowrap}
   .chip{max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .signin{padding:22px;margin-top:18px}
   .signin h2{margin:0 0 6px;font-size:20px;letter-spacing:-.01em}
@@ -1203,8 +1204,23 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
 
     if (!state.sessions.length) {
       list.appendChild(make('div', 'meta', 'No sittings yet. Start one from the day view and grade it when it ends.'));
-      return;
+      if (due.length) {
+        var head = make('div', 'lbl', 'Due for review');
+        head.style.margin = '16px 0 8px';
+        list.appendChild(head);
+      }
     }
+    due.slice(0, 10).forEach(function (task) {
+      var subject = state.subjects.get(task.subjectId);
+      var line = make('div', 'ditem');
+      line.appendChild(make('div', 'dt', task.title));
+      var days = Math.round((new Date(task.dueAt) - new Date(state.plan.days[0] + 'T00:00:00Z')) / 86400000);
+      var label = days < 0 ? Math.abs(days) + ' days overdue' : days === 0 ? 'due today' : 'due in ' + days + (days === 1 ? ' day' : ' days');
+      var reps = task.repetitions ? task.repetitions + (task.repetitions === 1 ? ' review done' : ' reviews done') : 'never reviewed';
+      line.appendChild(make('div', 'dm', (subject ? subject.name + ' · ' : '') + label + ' · ' + reps + ' · ' + task.estimatedMinutes + ' min'));
+      list.appendChild(line);
+    });
+
     state.sessions.slice(0, 12).forEach(function (session) {
       var task = state.tasks.get(session.taskId);
       var line = make('div', 'ditem');
