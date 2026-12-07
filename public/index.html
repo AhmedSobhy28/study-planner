@@ -391,14 +391,16 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     <div class="avatar" id="avatar-subjects">DS</div>
   </div>
   <div class="main">
-    <div class="head">
-      <div>
-        <div class="eyebrow">Your subjects</div>
-        <h1>Subjects</h1>
-        <div class="sub" id="subjects-sub"></div>
+    <div class="colL">
+      <div class="head">
+        <div>
+          <div class="eyebrow">Your subjects</div>
+          <h1>Subjects</h1>
+          <div class="sub" id="subjects-sub"></div>
+        </div>
       </div>
+      <div class="card pad" id="subjects-list"></div>
     </div>
-    <div class="card pad" id="subjects-list"></div>
   </div>
   <nav class="tabbar">
     <a data-go="day" href="#today">Today</a><a data-go="week" href="#week">Week</a><a class="on" data-go="subjects" href="#subjects">Subjects</a><a data-go="reviews" href="#reviews">Reviews</a>
@@ -417,16 +419,18 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     <div class="avatar" id="avatar-reviews">DS</div>
   </div>
   <div class="main">
-    <div class="head">
-      <div>
-        <div class="eyebrow">Spaced repetition</div>
-        <h1>Reviews</h1>
-        <div class="sub" id="reviews-sub"></div>
+    <div class="colL">
+      <div class="head">
+        <div>
+          <div class="eyebrow">Spaced repetition</div>
+          <h1>Reviews</h1>
+          <div class="sub" id="reviews-sub"></div>
+        </div>
       </div>
+      <div class="card pad" id="reviews-list"></div>
+      <div class="note">A grade of 3 or below brings the task back tomorrow, 4 keeps the interval, 5 pushes it out. The next due date is what the planner scores highest.</div>
+      <div class="note"><a href="/docs" target="_blank" rel="noreferrer" style="color:#22D3EE">API documentation</a></div>
     </div>
-    <div class="card pad" id="reviews-list"></div>
-    <div class="note">A grade of 3 or below brings the task back tomorrow, 4 keeps the interval, 5 pushes it out. The next due date is what the planner scores highest.</div>
-    <div class="note"><a href="/docs" target="_blank" rel="noreferrer" style="color:#22D3EE">API documentation</a></div>
   </div>
   <nav class="tabbar">
     <a data-go="day" href="#today">Today</a><a data-go="week" href="#week">Week</a><a data-go="subjects" href="#subjects">Subjects</a><a class="on" data-go="reviews" href="#reviews">Reviews</a>
