@@ -33,6 +33,9 @@ services:
     environment:
       # Inside compose the database host is the service name, db, not localhost.
       DATABASE_URL: postgresql://${POSTGRES_USER:-studyp}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-study_planner}?schema=public
+      # Prisma wants a second URL for migrations. Locally both point at the same
+      # database; on Neon the direct URL skips the pooler.
+      DIRECT_URL: postgresql://${POSTGRES_USER:-studyp}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-study_planner}?schema=public
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       PORT: 3000
