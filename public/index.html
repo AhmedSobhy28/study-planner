@@ -1374,9 +1374,14 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       row.planned += slot.durationMinutes;
       perSubject.set(task.subjectId, row);
     });
+    // Minutes done comes from the sittings themselves, so the number agrees
+    // with what the day view shows even when a sitting was before this week.
     var done = new Map();
-    (state.insights.bySubject || []).forEach(function (row) {
-      done.set(row.subjectId, row.actualMinutes || 0);
+    state.sessions.forEach(function (session) {
+      if (!session.endedAt || !session.actualMinutes) return;
+      var task = state.tasks.get(session.taskId);
+      if (!task) return;
+      done.set(task.subjectId, (done.get(task.subjectId) || 0) + session.actualMinutes);
     });
 
     var today = state.plan.days[0];
@@ -1446,14 +1451,29 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
     qs('#reviews-sub').textContent = graded.length + ' graded sittings · ' + due.length +
       (due.length === 1 ? ' task due for review' : ' tasks due for review');
 
-    if (!state.sessions.length) {
+    if (state.sessions.length) {
+      var sittingHead = make('div', 'lbl', 'Sittings so far');
+      sittingHead.style.margin = '0 0 8px';
+      list.appendChild(sittingHead);
+      state.sessions.slice(0, 12).forEach(function (session) {
+        var task = state.tasks.get(session.taskId);
+        var line = make('div', 'ditem');
+        line.appendChild(make('div', 'dt', task ? task.title : 'Task'));
+        var when = new Date(session.startedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        var text = when + ' · ' + (session.actualMinutes === null || session.actualMinutes === undefined ? 'running' : session.actualMinutes + ' min');
+        if (session.outcome) text += ' · ' + session.outcome.toLowerCase();
+        if (session.grade !== null && session.grade !== undefined) text += ' · graded ' + session.grade + '/5';
+        line.appendChild(make('div', 'dm', text));
+        list.appendChild(line);
+      });
+    } else {
       list.appendChild(make('div', 'meta', 'No sittings yet. Start one from the day view and grade it when it ends.'));
-      if (due.length) {
-        var head = make('div', 'lbl', 'Due for review');
-        head.style.margin = '16px 0 8px';
-        list.appendChild(head);
-      }
     }
+
+    var head = make('div', 'lbl', 'Due for review');
+    head.style.margin = '18px 0 8px';
+    list.appendChild(head);
+
     due.slice(0, 10).forEach(function (task) {
       var subject = state.subjects.get(task.subjectId);
       var line = make('div', 'ditem');
@@ -1462,20 +1482,6 @@ body:not([data-view="reviews"]) #v-reviews{display:none}
       var label = days < 0 ? Math.abs(days) + ' days overdue' : days === 0 ? 'due today' : 'due in ' + days + (days === 1 ? ' day' : ' days');
       var reps = task.repetitions ? task.repetitions + (task.repetitions === 1 ? ' review done' : ' reviews done') : 'never reviewed';
       line.appendChild(make('div', 'dm', (subject ? subject.name + ' · ' : '') + label + ' · ' + reps + ' · ' + task.estimatedMinutes + ' min'));
-      list.appendChild(line);
-    });
-
-    state.sessions.slice(0, 12).forEach(function (session) {
-      var task = state.tasks.get(session.taskId);
-      var line = make('div', 'ditem');
-      var head = make('div', 'dt', task ? task.title : 'Task');
-      line.appendChild(head);
-      var when = new Date(session.startedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      var text = when + ' · ' + (session.actualMinutes === null || session.actualMinutes === undefined ? 'running' : session.actualMinutes + ' min');
-      if (session.outcome) text += ' · ' + session.outcome.toLowerCase();
-      if (session.grade !== null && session.grade !== undefined) text += ' · graded ' + session.grade + '/5';
-      line.appendChild(make('div', 'dm', text));
-      if (session.outcome) line.appendChild(make('span', 'reason', session.outcome));
       list.appendChild(line);
     });
   }
